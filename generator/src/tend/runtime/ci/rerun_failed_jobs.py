@@ -19,16 +19,23 @@ def _job(path: str, job_id: int) -> dict[str, Any]:
     return _common.gh_json("api", f"{path.rsplit('/runs/', 1)[0]}/jobs/{job_id}")
 
 
+# Events whose runs belong to a PR, so a workflow's concurrency can follow it.
+_PR_EVENTS = frozenset({"pull_request", "pull_request_target"})
+
+
 def _superseding_prs(repo: str, run: dict[str, Any]) -> list[tuple[int, str]]:
-    """Open PRs of *run*'s branch whose head has moved off the run's commit.
+    """Open PRs of a PR-triggered *run*'s branch whose head has moved off the
+    run's commit.
 
     Rerunning such a run joins the PR's concurrency group, where a
-    `cancel-in-progress` workflow cancels the current head's run. The PRs are
-    looked up by head branch rather than read from the run's `pull_requests`,
-    which GitHub leaves empty when the head lives in a fork.
+    `cancel-in-progress` workflow cancels the current head's run. A run from
+    any other event (a manual `workflow_dispatch`, a push) is not in that group
+    and reruns even when an open PR shares its branch. The PRs are looked up by
+    head branch rather than read from the run's `pull_requests`, which GitHub
+    leaves empty when the head lives in a fork.
     """
     head_repo = run.get("head_repository")
-    if not head_repo:
+    if run.get("event") not in _PR_EVENTS or not head_repo:
         return []
     head = quote(f"{head_repo['owner']['login']}:{run['head_branch']}", safe=":/")
     pulls = _common.gh_paginated(

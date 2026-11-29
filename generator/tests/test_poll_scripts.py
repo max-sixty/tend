@@ -93,7 +93,7 @@ FAKE_GH = (
         if [ "$(wc -l < "$ATTEMPTS")" -gt 1 ]; then
           tail -n +2 "$ATTEMPTS" > "$ATTEMPTS.tmp" && mv "$ATTEMPTS.tmp" "$ATTEMPTS"
         fi
-        emit "{\"run_attempt\": $a, \"head_sha\": \"$RUN_HEAD\", \"head_branch\": \"feature\", \"head_repository\": {\"owner\": {\"login\": \"${RUN_HEAD_OWNER:-owner}\"}}}"
+        emit "{\"run_attempt\": $a, \"event\": \"${RUN_EVENT:-pull_request}\", \"head_sha\": \"$RUN_HEAD\", \"head_branch\": \"feature\", \"head_repository\": {\"owner\": {\"login\": \"${RUN_HEAD_OWNER:-owner}\"}}}"
         ;;
       *) exit 1 ;;
     esac
@@ -1818,6 +1818,24 @@ def test_rerun_refuses_a_run_whose_pr_head_moved(
     assert "#7" in result.stdout
     calls = Path(env["GH_CALLS"]).read_text()
     assert "run rerun" not in calls
+
+
+@pytest.mark.parametrize("event", ["workflow_dispatch", "push"])
+def test_rerun_proceeds_for_a_branch_run_beside_a_moved_pr(
+    env: dict[str, str], event: str
+) -> None:
+    """A run not triggered by its PR sits outside the PR's concurrency group,
+    so it reruns even when an open PR on its branch has since advanced."""
+    env["RUN_EVENT"] = event
+    _open_pr(env, "owner", 7, "b" * 40)
+    _attempts(env, 1, 2)
+    _jobs_list(env, (11, "completed", 2))
+    _job(env, 11, "completed", "success", "lint")
+
+    result = _rerun(env)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "success\tlint" in result.stdout
 
 
 def test_rerun_proceeds_when_the_pr_head_is_the_run(env: dict[str, str]) -> None:
