@@ -20,6 +20,10 @@
     "bot_name": "leaf-agent"
   },
   {
+    "repo": "max-sixty/sparkjoy",
+    "bot_name": "sparkjoy-bot"
+  },
+  {
     "repo": "max-sixty/tend",
     "bot_name": "tend-agent"
   },
