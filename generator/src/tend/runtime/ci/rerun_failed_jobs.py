@@ -6,6 +6,7 @@ import os
 import time
 from collections.abc import Callable
 from typing import Any
+from urllib.parse import quote
 
 from tend.runtime.shared import _common
 
@@ -19,17 +20,24 @@ def _job(path: str, job_id: int) -> dict[str, Any]:
 
 
 def _superseding_prs(repo: str, run: dict[str, Any]) -> list[tuple[int, str]]:
-    """Open PRs of *run* whose head has moved off the run's commit.
+    """Open PRs of *run*'s branch whose head has moved off the run's commit.
 
     Rerunning such a run joins the PR's concurrency group, where a
-    `cancel-in-progress` workflow cancels the current head's run.
+    `cancel-in-progress` workflow cancels the current head's run. The PRs are
+    looked up by head branch rather than read from the run's `pull_requests`,
+    which GitHub leaves empty when the head lives in a fork.
     """
-    moved = []
-    for ref in run.get("pull_requests") or []:
-        pr = _common.gh_json("api", f"repos/{repo}/pulls/{ref['number']}")
-        if pr["state"] == "open" and pr["head"]["sha"] != run["head_sha"]:
-            moved.append((int(pr["number"]), pr["head"]["sha"]))
-    return moved
+    head_repo = run.get("head_repository")
+    if not head_repo:
+        return []
+    head = quote(f"{head_repo['owner']['login']}:{run['head_branch']}", safe=":/")
+    pages = _common.gh_pages(f"repos/{repo}/pulls?head={head}&state=open&per_page=100")
+    return [
+        (int(pr["number"]), pr["head"]["sha"])
+        for page in pages
+        for pr in page
+        if pr["head"]["sha"] != run["head_sha"]
+    ]
 
 
 def main(run_id: str, *, sleep: Callable[[float], None] = time.sleep) -> int:
