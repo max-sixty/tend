@@ -18,10 +18,36 @@ def _job(path: str, job_id: int) -> dict[str, Any]:
     return _common.gh_json("api", f"{path.rsplit('/runs/', 1)[0]}/jobs/{job_id}")
 
 
+def _superseding_prs(repo: str, run: dict[str, Any]) -> list[tuple[int, str]]:
+    """Open PRs of *run* whose head has moved off the run's commit.
+
+    Rerunning such a run joins the PR's concurrency group, where a
+    `cancel-in-progress` workflow cancels the current head's run.
+    """
+    moved = []
+    for ref in run.get("pull_requests") or []:
+        pr = _common.gh_json("api", f"repos/{repo}/pulls/{ref['number']}")
+        if pr["state"] == "open" and pr["head"]["sha"] != run["head_sha"]:
+            moved.append((int(pr["number"]), pr["head"]["sha"]))
+    return moved
+
+
 def main(run_id: str, *, sleep: Callable[[float], None] = time.sleep) -> int:
     repo = os.environ["GITHUB_REPOSITORY"]
     run_api = f"repos/{repo}/actions/runs/{run_id}"
-    base_attempt = _run_attempt(run_api)
+    run = _common.gh_json("api", run_api)
+    # Checked at the moment of the rerun: a head can move while the session
+    # waits on the run it later decides to rerun.
+    moved = _superseding_prs(repo, run)
+    if moved:
+        for number, head in moved:
+            print(
+                f"run {run_id} is on {run['head_sha']}, but PR #{number}'s head "
+                f"is now {head} — superseded; not rerun. The current head's run "
+                "is the one to watch."
+            )
+        return 3
+    base_attempt = int(run["run_attempt"])
     _common.gh("run", "rerun", run_id, "--failed", "--repo", repo)
 
     attempt = base_attempt

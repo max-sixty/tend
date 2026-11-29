@@ -61,10 +61,10 @@ If you cannot verify, say "I haven't confirmed whether these failures are pre-ex
 
 ### Rerunning failed jobs
 
-To rerun a run's failed jobs and wait for the outcome, use the bundled script — it reruns, finds the new attempt's jobs (the parent run's `.status` and the commit rollup stay pending on unrelated siblings, so neither is a usable signal), and polls them to terminal:
+Rerun a run's failed jobs through the bundled script, never `gh run rerun` — it refuses a run whose PR head has moved, reruns, finds the new attempt's jobs (the parent run's `.status` and the commit rollup stay pending on unrelated siblings, so neither is a usable signal), and polls them to terminal:
 
 ```bash
 tend runtime rerun-failed-jobs <run-id>
 ```
 
-Same foreground invocation as above; it waits until the re-run jobs finish. Exit 0 prints each job's conclusion — `completed` is not `success`; the follow-up turns on the conclusions. Any other exit means the rerun never took: report the jobs as unverified.
+Same foreground invocation as above; it waits until the re-run jobs finish. Exit 0 prints each job's conclusion — `completed` is not `success`; the follow-up turns on the conclusions. Exit 3 means the run is on a superseded head and was not rerun — rerunning it would cancel the current head's run of the same workflow; report it as superseded, with the current head's run the one to watch. Any other exit means the rerun never took: report the jobs as unverified.
