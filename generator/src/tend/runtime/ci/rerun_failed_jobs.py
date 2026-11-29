@@ -31,11 +31,12 @@ def _superseding_prs(repo: str, run: dict[str, Any]) -> list[tuple[int, str]]:
     if not head_repo:
         return []
     head = quote(f"{head_repo['owner']['login']}:{run['head_branch']}", safe=":/")
-    pages = _common.gh_pages(f"repos/{repo}/pulls?head={head}&state=open&per_page=100")
+    pulls = _common.gh_paginated(
+        f"repos/{repo}/pulls?head={head}&state=open&per_page=100"
+    )
     return [
         (int(pr["number"]), pr["head"]["sha"])
-        for page in pages
-        for pr in page
+        for pr in pulls
         if pr["head"]["sha"] != run["head_sha"]
     ]
 
