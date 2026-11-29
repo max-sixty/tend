@@ -6,15 +6,15 @@
 # Inputs (env): UV_INSTALL_DIR.
 set -euo pipefail
 
-UV_VERSION=0.13.9
+UV_VERSION=0.13.10
 case "$(uname -m)" in
   x86_64)
     target=x86_64-unknown-linux-gnu
-    sha256=a7fbaff2b9a271d85c1bdb540941090fd1ce011797b4abeb48e4dcd39c2471d5
+    sha256=bf65ac1a0af10f92c522d91ac096c7c0a39657647b155577e7836c2cbbb4526c
     ;;
   aarch64)
     target=aarch64-unknown-linux-gnu
-    sha256=0797542018e541a9288855df555c8077eed06f7a47d206362030480e8ecc9f3d
+    sha256=14590f644805a6234ffe071154340669e38137f38e60aa9629690119704107d2
     ;;
   *)
     echo "::error::no pinned uv archive for $(uname -m)" >&2
