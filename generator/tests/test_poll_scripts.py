@@ -65,6 +65,16 @@ FAKE_GH = (
     [ "${RUNS_READABLE:-true}" = "true" ] || exit 1
     jq -cs . "$RUNS_JSON"
     ;;
+  "api --paginate --slurp repos/owner/repo/pulls?head="*)
+    # The open PRs whose head is <owner>:feature, from $PULLS_DIR/<owner>.json.
+    head=${4#*head=}
+    f="$PULLS_DIR/${head%%:*}.json"
+    if [ "${head%%&*}" = "${head%%:*}:feature" ] && [ -f "$f" ]; then
+      jq -cs . "$f"
+    else
+      echo '[[]]'
+    fi
+    ;;
   "api --paginate --slurp "*"/jobs"*)
     if [ -f "$JOBS_JSON.2" ]; then
       jq -cs . "$JOBS_JSON" "$JOBS_JSON.2"
@@ -83,7 +93,7 @@ FAKE_GH = (
         if [ "$(wc -l < "$ATTEMPTS")" -gt 1 ]; then
           tail -n +2 "$ATTEMPTS" > "$ATTEMPTS.tmp" && mv "$ATTEMPTS.tmp" "$ATTEMPTS"
         fi
-        emit "{\"run_attempt\": $a}"
+        emit "{\"run_attempt\": $a, \"event\": \"${RUN_EVENT:-pull_request}\", \"head_sha\": \"$RUN_HEAD\", \"head_branch\": \"feature\", \"head_repository\": {\"owner\": {\"login\": \"${RUN_HEAD_OWNER:-owner}\"}}}"
         ;;
       *) exit 1 ;;
     esac
@@ -180,6 +190,8 @@ def env(tmp_path: Path) -> dict[str, str]:
     rollups.mkdir()
     jobs_dir = tmp_path / "jobs"
     jobs_dir.mkdir()
+    pulls_dir = tmp_path / "pulls"
+    pulls_dir.mkdir()
     (tmp_path / "head.json").write_text(json.dumps(PR_HEAD))
     (tmp_path / "jobs.json").write_text(json.dumps({"jobs": []}))
     (tmp_path / "attempts").write_text("1\n")
@@ -193,6 +205,8 @@ def env(tmp_path: Path) -> dict[str, str]:
         "HEAD_JSON": str(tmp_path / "head.json"),
         "JOBS_JSON": str(tmp_path / "jobs.json"),
         "JOB_DIR": str(jobs_dir),
+        "PULLS_DIR": str(pulls_dir),
+        "RUN_HEAD": HEAD_SHA,
         "ATTEMPTS": str(tmp_path / "attempts"),
         "RUNS_JSON": str(tmp_path / "runs.json"),
         "GITHUB_REPOSITORY": "owner/repo",
@@ -1776,6 +1790,65 @@ def test_rerun_fails_when_no_attempt_surfaces(env: dict[str, str]) -> None:
 
     assert result.returncode == 1
     assert "did not take" in result.stdout
+
+
+def _open_pr(env: dict[str, str], owner: str, number: int, head: str) -> None:
+    """Serve PR *number* as the open PR whose head is *owner*'s run branch."""
+    env["RUN_HEAD_OWNER"] = owner
+    (Path(env["PULLS_DIR"]) / f"{owner}.json").write_text(
+        json.dumps([{"number": number, "head": {"sha": head}}])
+    )
+
+
+@pytest.mark.parametrize("owner", ["owner", "contributor"])
+def test_rerun_refuses_a_run_whose_pr_head_moved(
+    env: dict[str, str], owner: str
+) -> None:
+    """Rerunning a superseded head joins the PR's concurrency group, where a
+    `cancel-in-progress` workflow cancels the current head's run. The check
+    runs at the rerun itself, since the head can move while a session waits.
+    A fork's head (`contributor`) is found too, though GitHub lists no
+    `pull_requests` on its runs."""
+    _open_pr(env, owner, 7, "b" * 40)
+
+    result = _rerun(env)
+
+    assert result.returncode == 3, result.stdout + result.stderr
+    assert "superseded" in result.stdout
+    assert "#7" in result.stdout
+    calls = Path(env["GH_CALLS"]).read_text()
+    assert "run rerun" not in calls
+
+
+@pytest.mark.parametrize("event", ["workflow_dispatch", "push"])
+def test_rerun_proceeds_for_a_branch_run_beside_a_moved_pr(
+    env: dict[str, str], event: str
+) -> None:
+    """A run not triggered by its PR sits outside the PR's concurrency group,
+    so it reruns even when an open PR on its branch has since advanced."""
+    env["RUN_EVENT"] = event
+    _open_pr(env, "owner", 7, "b" * 40)
+    _attempts(env, 1, 2)
+    _jobs_list(env, (11, "completed", 2))
+    _job(env, 11, "completed", "success", "lint")
+
+    result = _rerun(env)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "success\tlint" in result.stdout
+
+
+def test_rerun_proceeds_when_the_pr_head_is_the_run(env: dict[str, str]) -> None:
+    """A run on its open PR's current head still reruns."""
+    _open_pr(env, "owner", 7, HEAD_SHA)
+    _attempts(env, 1, 2)
+    _jobs_list(env, (11, "completed", 2))
+    _job(env, 11, "completed", "success", "lint")
+
+    result = _rerun(env)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "success\tlint" in result.stdout
 
 
 def test_rerun_waits_out_jobs_still_running(env: dict[str, str]) -> None:
