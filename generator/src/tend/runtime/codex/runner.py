@@ -189,6 +189,11 @@ def run_codex() -> int:
         # sandbox creates a second, divergent policy surface and is
         # deliberately not selected.
         "--dangerously-bypass-approvals-and-sandbox",
+        # Codex 0.169+ loads a checkout's `.codex/` config and MCP servers in
+        # `exec` only for a trusted project. A PR checkout's `.codex/` is
+        # restored from the base before the session starts, so trust admits
+        # only maintainer-reviewed config.
+        "--trust",
         "--output-last-message",
         str(output_file),
         *auth_args,

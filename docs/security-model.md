@@ -506,6 +506,9 @@ fork-planted symlink replaced rather than written through. The root path list
 and ordering mirror claude-code-action's `restore-config.ts`, plus `.codex/`. The PR's own
 versions stay readable at `git show HEAD:<path>` for a review that wants to see
 what it changed.
+Codex sessions pass `codex exec --trust`, so Codex loads the root `.codex/`
+config that this restore leaves in place: the base branch's copy on a PR event,
+the default branch's otherwise.
 
 **Setup runs on the runner checkout.** Consumer `setup:` steps execute as the
 runner user against the stable Actions checkout prepared by the workflow.
