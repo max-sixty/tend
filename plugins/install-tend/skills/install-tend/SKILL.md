@@ -729,11 +729,11 @@ If `CLAUDE_CODE_OAUTH_TOKEN` exists, it is the active mode; otherwise use
 mode. If neither secret exists, use the mode chosen at Kickoff or ask the
 user to choose between the two Claude options from Kickoff question 1.
 
-For **OAuth token** (`sk-ant-oat01-…` from `claude setup-token`; advertised
-as 1-year), the user mints it. Hand over both commands, fully substituted,
-for their own terminal (any machine with Claude Code installed and `gh`
-logged in as the maintainer; `https://claude.com/claude-code` to install
-it), whenever suits them:
+For **OAuth token** (`sk-ant-oat01-…` or `sk-ant-oat02-…` from
+`claude setup-token`; advertised as 1-year), the user mints it. Hand over
+both commands, fully substituted, for their own terminal (any machine with
+Claude Code installed and `gh` logged in as the maintainer;
+`https://claude.com/claude-code` to install it), whenever suits them:
 
 ```bash
 claude setup-token
@@ -751,11 +751,11 @@ Given neither `--body` nor a pipe, `gh secret set` prompts for the value, so
 taken that way the token goes from `claude setup-token`'s output to the
 prompt and nowhere else.
 
-When setting it from a pasted value, check it starts with `sk-ant-oat01-`
-first. `gh secret set` stores an empty or malformed body and exits 0, and
-every check downstream reads names rather than values (`check_secrets`, and
-the listing above), so a bad one reads as already set on the
-next run, which skips it and finishes green.
+When setting it from a pasted value, check it starts with
+`sk-ant-oat01-` or `sk-ant-oat02-` first. `gh secret set` stores an empty or
+malformed body and exits 0, and every check downstream reads names rather
+than values (`check_secrets`, and the listing above), so a bad one reads as
+already set on the next run, which skips it and finishes green.
 
 Either way, give them this alongside, which shows the secret's name and when
 it was written without exposing the value:
