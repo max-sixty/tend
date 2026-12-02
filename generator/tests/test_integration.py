@@ -253,9 +253,9 @@ def test_init_writes_only_paths_the_regeneration_checks_stage(
     )
     assert not uncovered, (
         f"`tend init` writes paths neither the nightly regeneration nor the "
-        f"install-test drift check stages: {uncovered}. Widen "
-        "`GENERATED_PATHS` in `verify_generation` so the regeneration PR "
-        "carries them and the drift check sees them."
+        f"install-test drift check stages: {uncovered}. Add them to "
+        "`GENERATED_DIRS` or `CODEOWNERS_PATHS` in `verify_generation` so the "
+        "regeneration PR carries them and the drift check sees them."
     )
 
 
