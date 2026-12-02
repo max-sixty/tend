@@ -105,12 +105,16 @@ Keep `reviews` in the PR projection rather than narrowing to `comments` — it i
 A reply to an inline review comment needs its own check for the sibling path: a single PR review can fire both `pull_request_review` and `pull_request_review_comment` events, triggering separate workflow runs (serialized by the concurrency group, not truly concurrent). Before replying, check whether the bot already replied to that comment:
 
 ```bash
-BOT_LOGIN=$(gh api user --jq '.login')
-EXISTING=$(gh api "repos/{owner}/{repo}/pulls/{number}/comments?per_page=100" \
-  --jq "[.[] | select(.in_reply_to_id == {comment_id} and .user.login == \"$BOT_LOGIN\")] | length")
+BOT_LOGIN=$(gh api user --jq '.login') \
+  || { echo "reply lookup failed; not posting" >&2; exit 1; }
+PAGES=$(gh api --paginate --slurp "repos/{owner}/{repo}/pulls/{number}/comments?per_page=100") \
+  || { echo "reply lookup failed; not posting" >&2; exit 1; }
+EXISTING=$(jq --arg bot "$BOT_LOGIN" \
+  '[add // [] | .[] | select(.in_reply_to_id == {comment_id} and .user.login == $bot)] | length' \
+  <<<"$PAGES")
 ```
 
-If `EXISTING` is greater than 0, **do not post** — another run already answered this comment. Continue any remaining work without a duplicate reply.
+Post only after the full lookup succeeds: a failed fetch is not a count of zero. If `EXISTING` is greater than 0, **do not post** — another run already answered this comment. Continue any remaining work without a duplicate reply.
 
 If any prior entry — from a human or another tend workflow — already addresses a point the response would make, omit that point. The dedup applies equally to comment bodies, review bodies, and inline replies. If the response is now entirely redundant, don't post it.
 
