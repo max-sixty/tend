@@ -430,9 +430,10 @@ tend-agent/tend-integration; do NOT include any secret values>
 ```
 EOF
 
-OPEN=$(gh issue list --repo max-sixty/tend --state open \
-  --label integration-test-failure --json number --jq '.[0].number // empty')
-if [ -n "$OPEN" ]; then
+if ! OPEN=$(gh issue list --repo max-sixty/tend --state open \
+  --label integration-test-failure --json number --jq '.[0].number // empty'); then
+  echo "integration-test-failure lookup failed; not filing" >&2
+elif [ -n "$OPEN" ]; then
   gh issue comment "$OPEN" --repo max-sixty/tend \
     --body-file "$TMPDIR/integration-failure.md"
 else
@@ -442,6 +443,9 @@ else
     --body-file "$TMPDIR/integration-failure.md"
 fi
 ````
+
+Only a lookup that succeeds and finds no open issue creates one. A
+failed lookup files nothing; report it in the run summary instead.
 
 Include the test repo's failing workflow run URL in the body when
 relevant (capture it during §4–§6 before §7's reset moves on).
