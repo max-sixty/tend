@@ -106,12 +106,14 @@ A reply to an inline review comment needs its own check for the sibling path: a 
 
 ```bash
 BOT_LOGIN=$(gh api user --jq '.login')
-# --paginate runs --jq once per page, so count ids across pages rather than taking a per-page length.
-EXISTING=$(gh api --paginate "repos/{owner}/{repo}/pulls/{number}/comments?per_page=100" \
-  --jq ".[] | select(.in_reply_to_id == {comment_id} and .user.login == \"$BOT_LOGIN\") | .id" | wc -l)
+PAGES=$(gh api --paginate --slurp "repos/{owner}/{repo}/pulls/{number}/comments?per_page=100") \
+  || { echo "reply lookup failed; not posting" >&2; exit 1; }
+EXISTING=$(jq --arg bot "$BOT_LOGIN" \
+  '[add // [] | .[] | select(.in_reply_to_id == {comment_id} and .user.login == $bot)] | length' \
+  <<<"$PAGES")
 ```
 
-If `EXISTING` is greater than 0, **do not post** — another run already answered this comment. Continue any remaining work without a duplicate reply.
+Post only after the full lookup succeeds: a failed fetch is not a count of zero. If `EXISTING` is greater than 0, **do not post** — another run already answered this comment. Continue any remaining work without a duplicate reply.
 
 If any prior entry — from a human or another tend workflow — already addresses a point the response would make, omit that point. The dedup applies equally to comment bodies, review bodies, and inline replies. If the response is now entirely redundant, don't post it.
 
