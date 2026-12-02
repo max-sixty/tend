@@ -106,8 +106,9 @@ A reply to an inline review comment needs its own check for the sibling path: a 
 
 ```bash
 BOT_LOGIN=$(gh api user --jq '.login')
-EXISTING=$(gh api "repos/{owner}/{repo}/pulls/{number}/comments?per_page=100" \
-  --jq "[.[] | select(.in_reply_to_id == {comment_id} and .user.login == \"$BOT_LOGIN\")] | length")
+# --paginate runs --jq once per page, so count ids across pages rather than taking a per-page length.
+EXISTING=$(gh api --paginate "repos/{owner}/{repo}/pulls/{number}/comments?per_page=100" \
+  --jq ".[] | select(.in_reply_to_id == {comment_id} and .user.login == \"$BOT_LOGIN\") | .id" | wc -l)
 ```
 
 If `EXISTING` is greater than 0, **do not post** — another run already answered this comment. Continue any remaining work without a duplicate reply.
