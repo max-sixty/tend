@@ -15,7 +15,9 @@ from pathlib import Path
 
 from tend.runtime.shared import _common
 
-GENERATED_PATHS = (".github", ".config", "CODEOWNERS", "docs/CODEOWNERS")
+# Every path `tend init` writes; the nightly regeneration stages the same set.
+CODEOWNERS_PATHS = ("CODEOWNERS", "docs/CODEOWNERS")
+GENERATED_PATHS = (".github", ".config", *CODEOWNERS_PATHS)
 
 
 def prepare_default_branch() -> None:

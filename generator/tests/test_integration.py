@@ -243,17 +243,19 @@ def test_init_writes_only_paths_the_regeneration_checks_stage(
     }
     assert ".github/actionlint.yaml" in written, "review no longer writes the ignore"
 
-    staged = [".github", ".config", "CODEOWNERS", "docs/CODEOWNERS"]
     uncovered = sorted(
         path
         for path in written
-        if not any(path == spec or path.startswith(f"{spec}/") for spec in staged)
+        if not any(
+            path == spec or path.startswith(f"{spec}/")
+            for spec in verify_generation.GENERATED_PATHS
+        )
     )
     assert not uncovered, (
         f"`tend init` writes paths neither the nightly regeneration nor the "
-        f"install-test drift check stages: {uncovered}. Widen the `git add` "
-        "pathspecs in `nightly_workflow_update.py` and `verify_generation` "
-        "so the regeneration PR carries them and the drift check sees them."
+        f"install-test drift check stages: {uncovered}. Widen "
+        "`GENERATED_PATHS` in `verify_generation` so the regeneration PR "
+        "carries them and the drift check sees them."
     )
 
 

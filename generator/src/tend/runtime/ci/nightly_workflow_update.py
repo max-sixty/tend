@@ -20,11 +20,10 @@ from pathlib import Path
 from typing import Any
 
 from tend.runtime.shared import _common
+from tend.runtime.shared.verify_generation import CODEOWNERS_PATHS, GENERATED_PATHS
 from tend.workflows import stamped_versions
 
 BRANCH = "tend/update-workflows"
-CODEOWNERS_PATHS = ("CODEOWNERS", "docs/CODEOWNERS")
-GENERATED_PATHS = (".github", ".config", *CODEOWNERS_PATHS)
 # A POSIX extended regex for `git diff -I`: a hunk changing only lines it
 # matches is no change.
 STAMP_LINE = (
