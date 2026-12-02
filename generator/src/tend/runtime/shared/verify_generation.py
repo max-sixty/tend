@@ -15,7 +15,12 @@ from pathlib import Path
 
 from tend.runtime.shared import _common
 
-GENERATED_PATHS = (".github", ".config", "CODEOWNERS", "docs/CODEOWNERS")
+# Every path `tend init` writes; the nightly regeneration stages the same set.
+# `init` always writes the directories; a CODEOWNERS file exists only where the
+# repository keeps one, so it is staged only when present.
+GENERATED_DIRS = (".github", ".config")
+CODEOWNERS_PATHS = ("CODEOWNERS", "docs/CODEOWNERS")
+GENERATED_PATHS = (*GENERATED_DIRS, *CODEOWNERS_PATHS)
 
 
 def prepare_default_branch() -> None:
@@ -32,8 +37,8 @@ def prepare_default_branch() -> None:
 
 
 def check_drift() -> int:
-    subprocess.run(["git", "add", "--intent-to-add", *GENERATED_PATHS[:2]], check=True)
-    for name in GENERATED_PATHS[2:]:
+    subprocess.run(["git", "add", "--intent-to-add", *GENERATED_DIRS], check=True)
+    for name in CODEOWNERS_PATHS:
         path = Path(name)
         if path.exists() or path.is_symlink():
             subprocess.run(["git", "add", "--intent-to-add", name], check=True)

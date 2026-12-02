@@ -20,11 +20,14 @@ from pathlib import Path
 from typing import Any
 
 from tend.runtime.shared import _common
+from tend.runtime.shared.verify_generation import (
+    CODEOWNERS_PATHS,
+    GENERATED_DIRS,
+    GENERATED_PATHS,
+)
 from tend.workflows import stamped_versions
 
 BRANCH = "tend/update-workflows"
-CODEOWNERS_PATHS = ("CODEOWNERS", "docs/CODEOWNERS")
-GENERATED_PATHS = (".github", ".config", *CODEOWNERS_PATHS)
 # A POSIX extended regex for `git diff -I`: a hunk changing only lines it
 # matches is no change.
 STAMP_LINE = (
@@ -117,7 +120,7 @@ def _staged_change(worktree: Path) -> bool:
 
 
 def _stage_generated(worktree: Path) -> None:
-    _run("git", "add", "-A", "--", ".github", ".config", cwd=worktree)
+    _run("git", "add", "-A", "--", *GENERATED_DIRS, cwd=worktree)
     for path in CODEOWNERS_PATHS:
         if _run("git", "status", "--porcelain", "--", path, cwd=worktree).stdout:
             _run("git", "add", "-A", "--", path, cwd=worktree)
