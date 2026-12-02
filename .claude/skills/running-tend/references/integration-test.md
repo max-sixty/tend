@@ -406,9 +406,10 @@ done
 
 ## 8. Report failure
 
-If any step failed, open a labeled issue in `max-sixty/tend`. The
-label is created on demand so the first failure works without prior
-setup.
+If any step failed, report it on `max-sixty/tend`: comment on the open
+`integration-test-failure` issue if there is one, otherwise open a new
+labeled issue. The label is created on demand so the first failure works
+without prior setup.
 
 Assemble the body via a quoted heredoc (so bash doesn't try to evaluate
 the inner backticks) and substitute the run URL through `envsubst`:
@@ -429,11 +430,22 @@ tend-agent/tend-integration; do NOT include any secret values>
 ```
 EOF
 
-gh issue create --repo max-sixty/tend \
-  --title "Weekly integration test failed" \
-  --label integration-test-failure \
-  --body-file "$TMPDIR/integration-failure.md"
+if ! OPEN=$(gh issue list --repo max-sixty/tend --state open \
+  --label integration-test-failure --json number --jq '.[0].number // empty'); then
+  echo "integration-test-failure lookup failed; not filing" >&2
+elif [ -n "$OPEN" ]; then
+  gh issue comment "$OPEN" --repo max-sixty/tend \
+    --body-file "$TMPDIR/integration-failure.md"
+else
+  gh issue create --repo max-sixty/tend \
+    --title "Weekly integration test failed" \
+    --label integration-test-failure \
+    --body-file "$TMPDIR/integration-failure.md"
+fi
 ````
+
+Only a lookup that succeeds and finds no open issue creates one. A
+failed lookup files nothing; report it in the run summary instead.
 
 Include the test repo's failing workflow run URL in the body when
 relevant (capture it during §4–§6 before §7's reset moves on).
