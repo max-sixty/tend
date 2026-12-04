@@ -129,7 +129,7 @@ What counts as core is repo-specific; let the project's own instruction files, a
 
 **Unless the author withheld merge readiness.** When the PR body — or a later comment from the author or a maintainer — says the change should not merge yet — "should not merge until…", "not ready", design questions the author calls unresolved — the verdict is withheld the same way the draft flag withholds it, and plenty of contributors state it in prose rather than toggling draft. Submit `COMMENT` instead, naming the stated blocker that holds the verdict. Your own findings being closed out does not clear it: "everything the reviewer raised is fixed" and "the author says this must not merge" are independent conditions, and only whoever stated the blocker retracts it. The asymmetry is why this is worth a condition: withholding a warranted approval costs a re-review on the next push, while an `APPROVE` standing on a PR its author gated is a wrong outward signal that persists until someone notices.
 
-**A `COMMENT` that holds the verdict names its reason once.** On a later pass that finds nothing new, stay silent rather than restating it. The surrounding dedup rules are keyed on threads, so they don't reach a body-only `COMMENT`.
+**A `COMMENT` that holds the verdict names its reason once.** On a later pass that finds nothing new, stay silent rather than restating it. The thread-keyed silence under **Pre-flight checks** doesn't reach a body-only `COMMENT`. A repo that requires an `APPROVE` body doesn't lift the body dedup there either: the body covers what this head changes, not a reworded copy of an earlier review's opener.
 
 ```bash
 # Read the sha first and bail if it isn't there: inlined as `$(cat ...)` a
