@@ -103,7 +103,7 @@ If that lists no commits, skip this step. Otherwise get the aggregate diff:
 git diff "$LAST" "origin/$DEFAULT_BRANCH"
 ```
 
-Read the project's instruction files before reviewing. Apply the review checklist below to the diff, focusing on changes rather than unchanged code. Also check whether those instructions need updating to reflect the new code (e.g., new file paths, changed commands, removed patterns).
+Read the project's instruction files before reviewing. Apply the review checklist below to the diff, focusing on changes rather than unchanged code. Also check whether those instructions can be trimmed or need updating to reflect the new code (e.g., new file paths, changed commands, removed patterns).
 
 ## Step 5: Reconcile open work
 
@@ -216,6 +216,7 @@ A bug finding earns a PR only where a caller can reach it. For a defect found by
 - Stale instructions that reference renamed files, deleted functions, or outdated patterns
 - Skills that have drifted from actual project behavior (instructions that no longer match how the code works)
 - An overlay rule that restates a bundled default — search a distinctive phrase from it in the bundled skills. The copy drifts as the bundled text changes.
+- Superfluous, misplaced, or code-replaceable prose in instruction files and skills — apply **Simplification** in `/tend-ci-runner:code-review`, searching other instruction files for restated rules
 
 ## Model compatibility
 
