@@ -368,7 +368,29 @@ def test_a_skipped_run_is_not_counted_as_a_missing_upload(report: Report) -> Non
     output, rows = report.run()
 
     assert output["totals"]["skipped_runs"] == 0
-    assert not any("uploaded no" in " ".join(row) for row in rows)
+    assert not any("have no readable" in " ".join(row) for row in rows)
+
+
+def assert_footnote_names_both_causes(text: str) -> None:
+    """The report cannot tell a run that booted no agent from one whose log was
+    lost or unreadable, so the footnote must name both and claim neither."""
+    assert "never started an agent session" in text
+    assert "session logs were missing or unreadable" in text
+    assert "Most ran no agent session" not in text
+
+
+def test_a_finished_run_without_a_session_log_is_not_called_a_failed_upload(
+    report: Report,
+) -> None:
+    """Many runs in a window succeed without booting an agent: a notifications
+    poll that found nothing, a relay, a CI failure report. They have no session
+    log to upload, so the footnote must not attribute them to a lost upload.
+    """
+    report.add(1).add_run_without_artifact(2, conclusion="success")
+    output, _ = report.run()
+
+    assert output["totals"]["skipped_runs"] == 1
+    assert_footnote_names_both_causes(report.stderr)
 
 
 def test_requests_grow_with_session_logs_not_with_runs(report: Report) -> None:
@@ -552,7 +574,8 @@ def test_one_unreadable_artifact_costs_its_own_run_and_no_other(
     assert [run["run_id"] for run in output["runs"]] == [3, 1], f"lost a run to {why}"
     assert output["totals"]["cost_usd"] == 4.0
     assert output["totals"]["skipped_runs"] == 1
-    assert any("1 run(s) uploaded no readable" in " ".join(row) for row in rows)
+    assert any("1 run(s) have no readable" in " ".join(row) for row in rows)
+    assert_footnote_names_both_causes(" ".join(" ".join(row) for row in rows))
 
 
 def test_cost_unknown_runs_get_their_own_ranked_table(report: Report) -> None:
@@ -672,7 +695,8 @@ def test_runs_with_no_artifact_are_counted_not_dropped(report: Report) -> None:
     report.add(1).add_run_without_artifact(2).add_run_without_artifact(3)
     _, rows = report.run()
 
-    assert any("2 run(s) uploaded no" in " ".join(row) for row in rows)
+    assert any("2 run(s) have no readable" in " ".join(row) for row in rows)
+    assert_footnote_names_both_causes(" ".join(" ".join(row) for row in rows))
 
 
 def test_a_repo_with_no_runs_reports_the_same_empty_shape(report: Report) -> None:

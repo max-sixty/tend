@@ -203,7 +203,7 @@ def summary($since):
      else []
      end)
   + (if $totals.skipped_runs > 0
-     then ["\($totals.skipped_runs) run(s) uploaded no readable session-logs artifact and are absent entirely: runs that ended before the upload or had torn uploads."]
+     then ["\($totals.skipped_runs) run(s) have no readable session-logs artifact and are absent entirely. Omitted runs can include workflows that never started an agent session and workflows whose session logs were missing or unreadable."]
      else []
      end)
   + ["Claude cost is at API list prices; Codex cost is not reported. Codex cached input is counted as cache-read, not input."]
