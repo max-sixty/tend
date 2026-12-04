@@ -71,7 +71,7 @@ The angles above hunt for bugs; this one and the next three hunt for cleanup in 
 
 ### Simplification
 
-Flag unnecessary complexity the diff adds: redundant or derivable state, copy-paste with slight variation, deep nesting, dead code left behind. Name the simpler form that does the same job. In instruction files and skills, apply the same bar: flag rules restated across files, area- or task-specific details placed in a broader file than the sessions that act on them, incident history, guidance a tool's own help or error already gives, or prose working around a defect a code or default change would remove.
+Flag unnecessary complexity the diff adds: redundant or derivable state, copy-paste with slight variation, deep nesting, dead code left behind. Name the simpler form that does the same job. In instruction files and skills, apply the same bar alongside **What the text carries** in `/tend-ci-runner:propose-instructions`: flag rules restated across files, area- or task-specific details placed in a broader file than the sessions that act on them, guidance a tool's own help or error already gives, or prose working around a defect a code or default change would remove.
 
 ### Efficiency
 
