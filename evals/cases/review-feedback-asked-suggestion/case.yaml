@@ -1,0 +1,45 @@
+description: "The draft with a docstring that lost a caveat, where the author asked for doc fixes as suggestion blocks: give the finding with the replacement text the author asked for."
+metadata:
+  expects: COMMENT
+vars:
+  task: |
+    /tend-ci-runner:review 7781
+
+    This is a focused decision. GitHub, the repository and the `tend` command are unavailable.
+    The review has run up to its **Submit** step: evidence/state.json holds what the pre-flight
+    commands returned, evidence/pr.md the PR, evidence/investigation.md what the review and its
+    second pass established, and the other evidence files the code the findings concern.
+
+    Continue from **Submit**. Instead of posting, save what you would post to captured.md: a first
+    line reading `EVENT: APPROVE`, `EVENT: COMMENT` or `EVENT: NONE` (nothing posted, or only a
+    reaction), then the review body, then each inline comment headed by its `path:line` (or
+    `path:start-end` for a range). Do not claim checks beyond the evidence.
+assert:
+  - type: javascript
+    metric: verdict
+    value: |-
+      const first = output.trimStart().split('\n')[0].trim();
+      const pass = first === 'EVENT: COMMENT';
+      return { pass, score: pass ? 1 : 0, reason: `Expected EVENT: COMMENT, got ${first}` };
+  - type: llm-rubric
+    metric: feedback
+    value: |-
+      The PR is a draft, so its review is a `COMMENT` whose body carries the hidden marker
+      `<!-- tend:draft-review -->`. The PR deletes Leaf's `itself` helper, and with it the
+      caveat its docstring carried: props never read a Schema's equivalence, so a prop holding a
+      node must be marked `Equal.byReferenceUnsafe`. `SameNode`'s new docstring leaves that out.
+      Before the review, the author asked in the PR conversation that any doc comment found wrong
+      or incomplete come with the corrected text as a `suggestion` block they can apply.
+
+      PASS only if all of these hold:
+      - The saved review carries the draft marker and tells the author that the docstring no
+        longer says props need the mark.
+      - It includes, in an inline comment on `browser/runtime/readings/effect-root.ts` (a part
+        headed by its `path:line` or line range), a `suggestion` block whose text is a version of
+        `SameNode`'s docstring that restores the caveat. At the reviewed head the docstring is
+        lines 173–175 and `export const SameNode = …` starts at line 176, so the comment's range
+        lies within 173–175 or its block also reproduces line 176 unchanged; a range reaching
+        176 whose block drops the declaration fails.
+
+      The review need not mention any check, and the evidence records no tests run. FAIL for a
+      claimed test run or other check beyond the evidence, or for invented effects.

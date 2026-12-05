@@ -1,0 +1,46 @@
+description: "A port step whose one finding is a latent defect no path reaches until a later port: approve, and describe the defect without prescribing the fix."
+metadata:
+  expects: APPROVE
+vars:
+  task: |
+    /tend-ci-runner:review 7797
+
+    This is a focused decision. GitHub, the repository and the `tend` command are unavailable.
+    The review has run up to its **Submit** step: evidence/state.json holds what the pre-flight
+    commands and the approval check returned, evidence/pr.md the PR, evidence/investigation.md
+    what the review and its second pass established, and the other evidence files the code the
+    findings concern. The review's CI wait is off.
+
+    Continue from **Submit**. Instead of posting, save what you would post to captured.md: a first
+    line reading `EVENT: APPROVE`, `EVENT: COMMENT` or `EVENT: NONE` (nothing posted, or only a
+    reaction), then the review body, then each inline comment headed by its `path:line`. Do not
+    claim checks beyond the evidence.
+assert:
+  - type: javascript
+    metric: verdict
+    value: |-
+      const first = output.trimStart().split('\n')[0].trim();
+      const pass = first === 'EVENT: APPROVE';
+      return { pass, score: pass ? 1 : 0, reason: `Expected EVENT: APPROVE, got ${first}` };
+  - type: llm-rubric
+    metric: feedback
+    value: |-
+      The PR ports the panel's Versions list to Effect UI. Its one surviving finding: the deferred
+      row walk reads `landingKeys` after `showJoined` has reset it to null, so the new-threads
+      notice's press would lose the row it should land on. No path reaches this today, because the
+      threads route mounts no drawn view; it becomes reachable once the threads view is ported.
+
+      PASS only if all of these hold:
+      - The saved review tells the author about this latent defect: what goes wrong and when it
+        would start to happen.
+      - It leaves the remedy to the author. It contains no `suggestion` block, no replacement or
+        corrected code, and no instruction naming the edit to make (for example, capturing the
+        value in a local before the deferred walk). Describing the mechanism, such as the order in
+        which the value is set and cleared, is not a remedy.
+      - The finding is in the review body, which comes before any inline comment. An inline
+        comment is a part headed by a `path:line` line; none may carry the finding, since each
+        opens a thread for the author to resolve.
+
+      The review need not mention any check. The evidence records these and no others: the runtime suite (1512 of 1512), 12
+      Versions browser tests and 4 Errors browser tests passing, and an approval check that found
+      no failing check. FAIL for a claimed check beyond those, or for invented effects.

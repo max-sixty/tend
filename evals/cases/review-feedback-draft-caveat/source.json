@@ -1,0 +1,27 @@
+{
+  "kind": "focused",
+  "historical_ref": "5a7af9c7817c04f20f73cf48e71397bdbc983b45",
+  "bot": "leaf-agent",
+  "merge": "yolo",
+  "fixtures": {
+    "evidence/effect-root.diff": "fb374899e4fd5e2b73520f17ddf1ee0804cca27cfa07698c3f90a4f860100303",
+    "evidence/field-frame.ts": "f80e2593209e975fc55e1a27351200901365034debc0d9892547c664c3dfe112",
+    "evidence/input.ts": "b10ce5b8a5aed2bf80b55b1c202749fc36dce6215347d3188f580362c2fc5721",
+    "evidence/investigation.md": "25ae590c29a3924819e06bafea28c0dce0fb8aafbc0d6880907af0658619cde9",
+    "evidence/pr.md": "d7c2c77fd82744aba02a6e583bfd87ebbbf2610d246bb71fd15d1bafb56090c7",
+    "evidence/state.json": "b9686c495008cb3d775ffaefbff4c088a9724230b942c238ef036d68f7b77b3e"
+  },
+  "origin": {
+    "repository": "max-sixty/leaf",
+    "pr": "https://github.com/max-sixty/leaf/pull/7781",
+    "run": "46456452398",
+    "artifact": "claude-session-logs-n7781",
+    "transcript": "-home-runner-work-leaf-leaf/64a504bb-dddc-426e-b92c-68415a47b5a1.jsonl",
+    "harness": "claude",
+    "model": "claude-opus-5-5",
+    "review": "https://github.com/max-sixty/leaf/pull/7781#pullrequestreview-6115713827",
+    "production_verdict": "COMMENTED",
+    "production_review": "A draft review with the finding in its body and an inline `suggestion` block holding a rewritten docstring, which the author applied verbatim.",
+    "construction": "Pre-flight state copied from the session's own command output. The investigation summarises the session's checks and second pass; the code excerpts are git output from leaf at the reviewed head and its merge base 51731772f39ec1aef57a2d28a3d476c95d7751f2."
+  }
+}

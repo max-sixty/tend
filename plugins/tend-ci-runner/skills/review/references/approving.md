@@ -29,12 +29,12 @@ Re-check the author-readiness gate on the same pass — a comment withholding me
 Poll the pinned commit to terminal per `/tend-ci-runner:monitor-ci`, then handle the outcome:
 
 - **Green** -> the CI verification is complete.
-- **A check failed** and it's related to the PR -> post a follow-up `COMMENT` review with analysis and inline suggestions, then dismiss the bot's approval:
+- **A check failed** and it's related to the PR -> post a follow-up `COMMENT` review with analysis, then dismiss the bot's approval:
   ```bash
   tend runtime bot-review-state \
     dismiss <number> "CI failed — <reason>"
   ```
-  On **human-authored PRs**, do not push fixes — post the analysis and offer to fix, then wait for the author to accept. On **PRs with no human author** (this bot's own, Dependabot, renovate), don't stop at analysis: apply the fix per **Push fixes** so the PR can go green, since no author will act on the offer.
+  On **human-authored PRs**, the fix is the author's: push one only when they ask. On **PRs with no human author** (this bot's own, Dependabot, renovate), don't stop at analysis: apply the fix per **Push fixes** so the PR can go green, since no author will act on the analysis.
 - **A check was cancelled** (conclusion `cancelled`) -> the poll reports it as unverified, not green, and the approval stands: a check that reached no verdict cannot withhold on its merits. Name it as unverified in the closing summary rather than reporting the commit green. A cancellation a rerun replaced at the same SHA is superseded before it reaches that bucket, so one the poll names is a check nothing covered. **Do not re-run cancelled jobs** — that creates another run that gets cancelled again, wasting time in a loop.
 - **A check failed** (conclusion `failure`, not `cancelled`) and it's unrelated to the PR changes ->
   1. **Read what the default branch shows.** Check its recent runs of the same workflow for the same failure, and the failed job's log for an infrastructure fault — runner disk, network, an upstream incident. Both decide whether a rerun is worth it and where the failure goes.
@@ -65,6 +65,6 @@ tend runtime land-pr \
 
 Add the same `--skip` arguments; the record carries them, with the base branch this review judged, so the landing judges the same checks against the same branch. Exit 3 records nothing: on a PR that isn't another bot's, the head carries no record of this bot's push (`tend/land/pushed`, which the pushing session made per `/tend-ci-runner:push-commits`), or the PR has moved off that head or branch. Leave that landing to a later session or a maintainer. Exit 0 means the record stands, and tend-land takes it from here; the record's own status wakes tend-land, so a check that finished since the review's read isn't missed.
 
-The record is a `tend/land/<number>` status on that exact commit. When every check on it has finished green, tend-land starts a short landing session that makes the landing decision per `/tend-ci-runner:merge-pr`, reading the PR afresh for holds, findings, the approval and ownership. A red result on a PR with no human author starts a session that continues its repair per `/tend-ci-runner:continue-pr`. Where the review can't record the head (a draft, a hold, an unresolved finding), the landing decision passes to a later session or a maintainer, as it does on a head someone else pushed.
+The record is a `tend/land/<number>` status on that exact commit. When every check on it has finished green, tend-land starts a short landing session that makes the landing decision per `/tend-ci-runner:merge-pr`, reading the PR afresh for holds, findings that hold the change, the approval and ownership. A red result on a PR with no human author starts a session that continues its repair per `/tend-ci-runner:continue-pr`. Where the review can't record the head (a draft, a hold, an unresolved finding that holds the change), the landing decision passes to a later session or a maintainer, as it does on a head someone else pushed.
 
 A fix this session pushes is covered the same way: record the push (**After the push** in `/tend-ci-runner:push-commits`), and the run queued behind this one reviews and records the pushed head, so end once the push is made rather than polling it.

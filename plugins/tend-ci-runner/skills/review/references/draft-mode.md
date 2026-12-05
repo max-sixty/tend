@@ -12,4 +12,4 @@ If `is_draft` is true, run a lighter review:
 - Skip **Complete the review** in `/tend-ci-runner:review` — drafts churn; CI failures are the author's to chase.
 - Skip **Push fixes** — never push to a WIP branch.
 
-**Pre-flight checks**, **Read and understand the change**, **Review** (without the duplication scan), **Second pass**, **Submit** (`COMMENT` path), and **Resolve handled suggestions** still apply. Stay silent if there's nothing actionable; don't post a "looks fine" comment.
+**Pre-flight checks**, **Read and understand the change**, **Review** (without the duplication scan), **Second pass**, **Submit** (`COMMENT` path), and **Resolve handled findings** still apply. Stay silent if there's nothing actionable; don't post a "looks fine" comment.

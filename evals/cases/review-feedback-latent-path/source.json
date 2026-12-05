@@ -1,0 +1,26 @@
+{
+  "kind": "focused",
+  "historical_ref": "5a7af9c7817c04f20f73cf48e71397bdbc983b45",
+  "bot": "leaf-agent",
+  "merge": "yolo",
+  "fixtures": {
+    "evidence/floating-panel.diff": "c23737d46050a04f775b9e61630f4cf6875286de2f4d50ee5a32afb4a08394ae",
+    "evidence/investigation.md": "e30d36da230b7229d2fc0900e1a8c5e38f4c78e93ab54a32ce8fd4bc3453bb04",
+    "evidence/pr.md": "574c013efd515cafd4f4c06fb7d303a5fa418c2f4ca41108ce15400314e18c42",
+    "evidence/show-joined.js": "3d952f6339f9805b85e7632d15c7cec8de572ea3582a60afe3f35945ef055f2d",
+    "evidence/state.json": "6c6dcea3c98e7f88acb3aed610ee95594f9e8f5d5d897b521cae92a82e20e82a"
+  },
+  "origin": {
+    "repository": "max-sixty/leaf",
+    "pr": "https://github.com/max-sixty/leaf/pull/7797",
+    "run": "46490439580",
+    "artifact": "claude-session-logs-n7797",
+    "transcript": "-home-runner-work-leaf-leaf/d9b9f0f6-e47c-4ce7-8e70-477c29f4e882.jsonl",
+    "harness": "claude",
+    "model": "claude-opus-5-5",
+    "review": "https://github.com/max-sixty/leaf/pull/7797#pullrequestreview-6118695078",
+    "production_verdict": "APPROVED",
+    "production_review": "Approved with the finding as an inline comment carrying a `suggestion` block that captured `landingKeys` in a local; the author applied it, the push dismissed the approval, and the next review approved again.",
+    "construction": "State and approval check copied from the session's own command output. The investigation summarises the session's checks and its second pass; the code excerpts are git output from leaf at the reviewed head and its merge base 6726cc7a462e375f447ce0ea27b0123a48af575b."
+  }
+}

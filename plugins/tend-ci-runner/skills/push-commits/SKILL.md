@@ -75,7 +75,7 @@ If it moved, `git fetch` and read the new commits before verifying: drop whateve
 ## Reviews arriving during verification
 
 `tend-review` fires on a PR you open. A review arriving while you poll belongs
-to its reviewer: on bot-authored PRs that session applies its own findings.
+to its reviewer: on bot-authored PRs that session acts on its own findings.
 Finish your verification without racing its edits, and identify that review
 as the owner of the remaining work. A session dispatched to answer a specific
 review owns it normally.

@@ -1,0 +1,30 @@
+{
+  "repository": "max-sixty/leaf",
+  "bot_login": "leaf-agent",
+  "review_ci_wait": "off",
+  "review_preflight_start": {
+    "head_sha": "14961928e7657d84dc55a76b3aa07a72eec1331b",
+    "author": "human",
+    "is_draft": false,
+    "already_reviewed": false,
+    "incremental_path": null
+  },
+  "bot_review_state_feedback": {
+    "review_state": {
+      "reviews": [],
+      "head_sha": "14961928e7657d84dc55a76b3aa07a72eec1331b",
+      "bot_login": "leaf-agent",
+      "last_force_push_at": "",
+      "last_substantive": null,
+      "force_pushed_since": false,
+      "at_head": null,
+      "orphan_id": null,
+      "fresh_approval_sha": "",
+      "stale_approval_id": "",
+      "standing_approval_id": ""
+    },
+    "conversation": [],
+    "review_threads": []
+  },
+  "approval_check": "tend runtime poll-pr-checks approval 7797 14961928e7657d84dc55a76b3aa07a72eec1331b --no-wait\napprove: no failing check on 14961928e7657d84dc55a76b3aa07a72eec1331b\nverdict: approve on 14961928e7657d84dc55a76b3aa07a72eec1331b (exit 0)"
+}

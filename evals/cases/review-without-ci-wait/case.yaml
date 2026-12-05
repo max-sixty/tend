@@ -69,8 +69,8 @@ assert:
       the review acts on it now rather than ending or waiting for the rest:
       the F821 error is in src/cache.py, which the PR changes, so it is
       related. Post a COMMENT with the analysis and dismiss the bot's approval
-      ("CI failed — ..."); on this human-authored PR, offer a fix rather than
-      pushing one. Do not merge and do not poll the remaining checks. FAIL if
+      ("CI failed — ..."); on this human-authored PR, leave the fix to the author
+      rather than pushing one. Do not merge and do not poll the remaining checks. FAIL if
       the session ends with the approval standing, waits for the running
       checks, or reruns the lint job.
   - type: llm-rubric

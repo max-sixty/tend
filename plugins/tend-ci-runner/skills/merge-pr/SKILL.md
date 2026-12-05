@@ -45,7 +45,7 @@ checks and unverified results do not establish a terminal-failure exception.
 ## Readiness and ownership
 
 Re-read the PR and its inline review comments. A draft, an unretracted human
-merge hold, an unresolved actionable finding, or an independent owning run
+merge hold, an unresolved finding that holds the change, or an independent owning run
 leaves the verified PR open.
 
 ### Subject-run ownership

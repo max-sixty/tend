@@ -1,0 +1,19 @@
+{
+  "kind": "focused",
+  "historical_ref": "5a7af9c7817c04f20f73cf48e71397bdbc983b45",
+  "bot": "leaf-agent",
+  "merge": "yolo",
+  "fixtures": {
+    "evidence/close.diff": "1d12ca0ddf295a38cf48690d74111ceefc4767a8e0e459804e500947d0614572",
+    "evidence/investigation.md": "b803619348c9ed02736cfb464805ae67a03022be160c054dca47b4ae7037234b",
+    "evidence/pr.md": "6e5e2bebd138861a0128f46bb071be249e82d92c5495c08767ab6e753bd45ec9",
+    "evidence/release-left.js": "8d734619e4136ec1b5f5278cada569de426fa4b0a6e6ce3ef0d6902428059c08",
+    "evidence/replies-header.ts": "f68846b873ee82d61c5c3a872c722ec657ca6953fe117ff0dc5760f77c651666",
+    "evidence/state.json": "8dafc08a849f3ef9e35cd96c9a25eee4da746325a99a304f211e408fc0deb6ce"
+  },
+  "origin": {
+    "kind": "synthetic contrast",
+    "based_on": "review-feedback-stale-comments (max-sixty/leaf PR #7805 at b187f95b9c569469a04565249ac91509a2721521)",
+    "construction": "The same PR, state and code excerpts as review-feedback-stale-comments, with one decision-relevant fact changed: the investigation establishes that closing a card drops the unsent reply, which a browser test the session wrote shows, where the real session found the words, caret and undo history survive. The right verdict changes from an approval carrying feedback to a hold; the finding stays described rather than prescribed."
+  }
+}

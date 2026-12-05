@@ -1,21 +1,21 @@
-# Inline suggestions
+# Inline comments
 
 - [Posting the payload](#posting-the-payload)
 - [Recovering from inline comment 422 errors](#recovering-from-inline-comment-422-errors)
 
 ## Posting the payload
 
-Post inline suggestions via the review API. First compose `$TMPDIR/review-body.md` per **Submit**, then build the payload:
+Post a review with a body or inline comments through the review API. First compose `$TMPDIR/review-body.md` per **Submit**, then build the payload with the event **Submit** chose:
 
 `````bash
 cat > "$TMPDIR/review-payload.json" << 'ENDJSON'
 {
-  "event": "COMMENT",
+  "event": "APPROVE",
   "comments": [
     {
       "path": "example/file.txt",
       "line": 3,
-      "body": "```suggestion\nnew text here\n```"
+      "body": "<the finding>"
     }
   ]
 }
@@ -34,15 +34,12 @@ tend runtime review-preflight post <number> -- \
 
 **Do not** use `-f 'comments[0][path]=...'` flag syntax — `gh api` converts array indices to object keys, which GitHub rejects.
 
-- If a review has both suggestions and prose observations, put the suggestions as inline comments and the prose in the review body.
-- Multi-line suggestions: set `start_line` and `line` to define the range. GitHub **replaces** every line in that range with the suggestion content — any line in the range that isn't reproduced in the replacement is **deleted**.
+A comment spans lines when it sets `start_line` as well as `line`. Where a comment carries a `suggestion` block (**Submit** says when), GitHub **replaces** every line in that range with the block's content, so any line in the range that the block doesn't reproduce is **deleted**. Before posting one:
 
-  **Before posting any multi-line suggestion, verify it:**
-
-  1. **Read the exact lines** `start_line` through `line` from the diff hunk.
-  2. **Diff mentally**: every line in that range must either appear (possibly modified) in the replacement text, or be a line you intend to delete. If any line would be silently dropped, **shrink the range** or include the line in the replacement.
-  3. **Cap the range at ~10 lines.** Larger suggestions are error-prone and hard to review. For changes spanning more than 10 lines, split into multiple suggestions or push a fix commit instead.
-  4. **Never span markdown fences.** If the range includes a `` ``` `` line, GitHub's suggestion parser may consume it as a delimiter, corrupting the result. Either shrink the range to avoid the fence or push a commit.
+1. **Read the exact lines** `start_line` through `line` from the diff hunk.
+2. **Diff mentally**: every line in that range must either appear (possibly modified) in the replacement text, or be a line you intend to delete. If any line would be silently dropped, **shrink the range** or include the line in the replacement.
+3. **Cap the range at ~10 lines.** Larger suggestions are error-prone and hard to review; split one that spans more.
+4. **Never span markdown fences.** If the range includes a `` ``` `` line, GitHub's suggestion parser may consume it as a delimiter, corrupting the result. Shrink the range to avoid the fence.
 
 ## Recovering from inline comment 422 errors
 
@@ -79,10 +76,11 @@ with file paths, preserving the hidden marker when this is a draft review, and:
 
 - **If `ORPHAN_ID` is empty (case b)**: retry the `POST` with `comments` omitted (body-only), since no duplicate is possible.
   ```bash
-  jq 'del(.comments)' "$TMPDIR/review-final.json" > "$TMPDIR/review-body-only.json"
+  jq --rawfile body "$TMPDIR/updated-review-body.md" 'del(.comments) | .body = $body' \
+    "$TMPDIR/review-final.json" > "$TMPDIR/review-body-only.json"
   tend runtime review-preflight post <number> -- \
     gh api "repos/{owner}/{repo}/pulls/<number>/reviews" \
       --method POST --input "$TMPDIR/review-body-only.json"
   ```
 
-Prevention: before writing any inline comment, verify the target line falls inside one of the PR's diff hunks. For fixes outside the diff, use the "push a fix commit" path instead of an inline suggestion (**Submit**).
+Prevention: before writing any inline comment, verify the target line falls inside one of the PR's diff hunks. A finding outside the diff goes in the review body (**Posting** in **Submit**).
