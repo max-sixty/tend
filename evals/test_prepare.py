@@ -12,6 +12,7 @@ from pathlib import Path
 
 import prepare
 import pytest
+from tend.config import DEFAULT_MODEL_BY_HARNESS
 
 
 def git(repository: Path, *arguments: str) -> str:
@@ -181,7 +182,7 @@ def test_focused_case_starts_fresh_with_equal_evidence(
         assert "resume" not in settings
         assert "history" not in settings
         if harness == "codex":
-            assert settings["model"] == "gpt-6.1-sol"
+            assert settings["model"] == DEFAULT_MODEL_BY_HARNESS["codex"]
         else:
             # The built-in SDK allocates a fresh temp working directory when
             # working_dir is absent; prepared observations stay read-only inputs.
