@@ -108,7 +108,7 @@ Two search strategies, both required:
 1. **Similar names, signatures, and values.** Search for functions with similar names, return types, or parameter types, and for the same literal value or rule body.
 2. **Overlapping subgoals.** Identify the intermediate steps the new code performs and search for existing code that does the same sub-tasks.
 
-A copy whose comment names its source is still a copy. Flag each duplicate by the shared fact it restates and where the original lives. Where the new code can't reach the original — a private helper, a module its package can't import, the same fact stated in another language or data file — say so, since sharing it would then mean exporting, moving, or generating it.
+A copy whose comment names its source is still a copy. Flag each duplicate by the shared fact it restates and where the original lives. Reusing a reachable original is almost always better than a parallel implementation. Where the new code can't reach the original — a private helper, a module its package can't import, the same fact stated in another language or data file — say so, since sharing it would then mean exporting, moving, or generating it.
 
 ### 5. Second pass
 
@@ -179,7 +179,7 @@ tend runtime bot-review-state \
 
 **Form your own opinion independently.** Do not factor in other reviewers' comments or approvals when deciding whether to approve — the value of this review is as an uncorrelated signal.
 
-**When confidence is low**, go beyond checking the implementation — question the approach: "Does this bypass or duplicate an existing API?" "What does this change *not* handle?"
+**When confidence is low**, go beyond checking the implementation — question the approach: "Does this bypass or duplicate an existing API?" "What does this change *not* handle?" If the design involves a judgment call, flag it for human review as a `COMMENT`.
 
 **Attribute a withheld approval to whatever actually decided it.** Cite the repo's instructions as the reason only when you can name the file and heading they live in. When the call is your own judgment, identify the risky consequence and the human decision it needs; judgment is sufficient authority without inventing a repository policy.
 
