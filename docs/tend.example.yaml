@@ -467,7 +467,9 @@ bot_name: my-project-bot
 #
 # Weekly (default Sunday 09:17 UTC). Reviews dependency PRs and approves safe
 # patch and minor updates; merging follows the configured mode. Restarts other
-# issues the bot left unfinished.
+# issues the bot left unfinished. Sweeps the repository for failure mechanisms
+# exposed by the past week's merged fixes and multi-round reviews, fixing
+# confirmed defects and extending matching checks through PRs or triage issues.
 #
 # workflows:
 #   weekly:

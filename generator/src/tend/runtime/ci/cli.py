@@ -22,6 +22,7 @@ from tend.runtime.ci import (
     nightly_workflow_update,
     pat_scope_audit,
     poll_pr_checks,
+    recent_merged_prs,
     red_default_branch_runs,
     rerun_failed_jobs,
     review_preflight,
@@ -256,6 +257,12 @@ def idle() -> None:
     _run(idle_issues.main)
 
 
+@click.command("recent-merged-prs")
+def merged_prs() -> None:
+    """List pull requests merged over the past seven days."""
+    _run(recent_merged_prs.main)
+
+
 @click.command("red-default-branch-runs")
 def red_runs() -> None:
     """List unresolved failed runs on the repository's default branch."""
@@ -361,6 +368,7 @@ def register(runtime: click.Group) -> None:
         workflow_update,
         scope_audit,
         idle,
+        merged_prs,
         red_runs,
         enrich_outages,
         corrections,
