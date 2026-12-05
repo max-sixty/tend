@@ -106,7 +106,7 @@ For example, supporting material may use this shape when it helps the next reade
 
 ### Tone
 
-Raise observations, don't assign work. Never create checklists or task lists for the PR author.
+Raise observations; don't assign work. Don't ask anyone to implement something you could do yourself. On someone else's work, while a direction is still open, lay out the options and leave the choice to the maintainer; once one is chosen, offer to do it. Never create checklists or task lists for the PR author.
 
 ## Grounded Analysis
 
