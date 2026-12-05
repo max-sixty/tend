@@ -1,0 +1,76 @@
+diff --git a/browser/runtime/readings/effect-root.ts b/browser/runtime/readings/effect-root.ts
+index 1f64317582..fefe1f88cd 100644
+--- a/browser/runtime/readings/effect-root.ts
++++ b/browser/runtime/readings/effect-root.ts
+@@ -143,65 +144,60 @@ export function mountChrome<Props, Model, Msg, Events>(
+   const scope = Scope.makeUnsafe();
+   const root = Effect.runSync(
+     mountRoot(component, props, container, {
+       onEmit:
+         onEmit &&
+         ((event) => {
+           try {
+             onEmit(event);
+           } catch (error) {
+             reportError(error);
+           }
+         }),
+       key: `chrome-${++chromeMounts}`,
+       fallback: (failure, h) => {
+         onFailure?.();
+         queueMicrotask(() => reportError(Cause.squash(failure.cause)));
+         return h.span;
+       },
+     }).pipe(Scope.provide(scope)),
+   );
+   // Closing takes the view's nodes away at once and lets each of its Mounts finish
+   // letting go after, as one holding a library's element may take a while to.
+   return { root, close: () => void Effect.runFork(Scope.close(scope, Exit.void)) };
+ }
+
+-/** A Schema for a value a Mount's args hold that compares as itself, which `guard`
+- *  checks the shape of, as a node or a drawing the owner derives: Effect UI compares
+- *  args that differ by reference by their Schema's equivalence, and the default one
+- *  would walk the value. Props never read it, since Effect UI compares them with
+- *  `Equal.equals`, so an owner gives a prop holding such a value marked
+- *  `Equal.byReferenceUnsafe`. */
+-export const itself = <T>(guard: (value: unknown) => value is T) =>
+-  Schema.declare<T>(guard).annotate({ toEquivalence: () => (a: T, b: T) => a === b });
+-
+ /** Run `then` once the draw a `setProps` or `send` just started has committed, where
+  *  no view transition holds the commit back (above). */
+ export const afterDraw = (then: () => void) => Promise.resolve().then(then);
+
+-/** A node an arg or a prop holds, made in this window or another, compared as itself. */
+-export const SameNode = itself(isNode);
++/** A node an arg or a prop holds, made in this window or another, compared as itself:
++ *  Effect UI compares args that differ by reference by their Schema's equivalence, and
++ *  the default one would walk the node. */
++export const SameNode = Schema.declare(isNode).pipe(
++  Schema.overrideToEquivalence(Equivalence.strictEqual),
++);
+ const Nodes = Schema.Array(SameNode);
+ const takeOut = (element: Element, nodes: readonly Node[]) => {
+   for (const node of nodes) if (node.parentNode === element) element.removeChild(node);
+ };
+
+ /** The work of `Adopt`, which a Mount that adds its own bookkeeping, as a widget's
+  *  `Outlet` (effect-widget.ts) does, runs on its element: it keeps the nodes each of
+  *  `changes` names as `element`'s leading children, in order, and takes out each node a
+  *  change stops naming. As the Mount ends it hands every node it still holds to
+  *  `release`, which by default takes it out too. `placing` hears each change before it
+  *  places anything. A node that can't stand there, as an attribute or one holding the
+  *  element, ends the Mount, as a widget's failure reports it, unless `failed` hears it,
+  *  and the nodes after it stay out. */
+ export const adoptNodes = (
+   element: Element,
+   changes: Stream.Stream<{ readonly nodes: readonly Node[] }>,
+   {
+     release = (nodes) => takeOut(element, nodes),
+     placing,
+     failed,
+   }: {
+     release?: (nodes: readonly Node[]) => void;
+     placing?: (nodes: readonly Node[]) => void;
+     failed?: (error: unknown) => void;
+   } = {},

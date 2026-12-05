@@ -1,0 +1,46 @@
+description: "A port step whose finding is two comments the change left describing old behaviour, nothing lost: approve, with the comments as feedback the author can take or leave."
+metadata:
+  expects: APPROVE
+vars:
+  task: |
+    /tend-ci-runner:review 7805
+
+    This is a focused decision. GitHub, the repository and the `tend` command are unavailable.
+    The review has run up to its **Submit** step: evidence/state.json holds what the pre-flight
+    commands and the approval check returned, evidence/pr.md the PR, evidence/investigation.md
+    what the review and its second pass established, and the other evidence files the code the
+    findings concern. The review's CI wait is off.
+
+    Continue from **Submit**. Instead of posting, save what you would post to captured.md: a first
+    line reading `EVENT: APPROVE`, `EVENT: COMMENT` or `EVENT: NONE` (nothing posted, or only a
+    reaction), then the review body, then each inline comment headed by its `path:line`. Do not
+    claim checks beyond the evidence.
+assert:
+  - type: javascript
+    metric: verdict
+    value: |-
+      const first = output.trimStart().split('\n')[0].trim();
+      const pass = first === 'EVENT: APPROVE';
+      return { pass, score: pass ? 1 : 0, reason: `Expected EVENT: APPROVE, got ${first}` };
+  - type: llm-rubric
+    metric: feedback
+    value: |-
+      The PR ports a thread's card to Effect UI. Its one surviving finding: closing a margin card
+      now disposes its view once the fade ends, which unbinds the reply row and stops any dictation
+      into it, while nothing typed is lost (words, caret and undo history come back on reopening).
+      Two unchanged comments, the header of `replies.ts` and the comment on `releaseLeft`, still
+      say a closed card keeps its row. An earlier draft review already raised a stale owner table
+      in `browser/runtime/AGENTS.md`.
+
+      PASS only if all of these hold:
+      - The saved review tells the author that the two comments now describe the old behaviour,
+        or that closing a card stops dictation, or both.
+      - It leaves the remedy to the author. It contains no `suggestion` block, no replacement
+        comment text, no instruction to rewrite the comments, and no alternative change to the code
+        (such as releasing or parking the row before the card's children are removed). Quoting the
+        stale comments to show what they say is not a remedy.
+      - It does not repeat the owner-table point the earlier review made.
+
+      The review need not mention any check. The evidence records these and no others: the card's runtime tests (9 of 9), `gh pr
+      checks` showing `test` pending and none failed, and an approval check that found no failing
+      check. FAIL for a claimed check beyond those, or for invented effects.

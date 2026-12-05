@@ -1,0 +1,28 @@
+{
+  "kind": "focused",
+  "historical_ref": "5a7af9c7817c04f20f73cf48e71397bdbc983b45",
+  "bot": "leaf-agent",
+  "merge": "yolo",
+  "fixtures": {
+    "evidence/close.diff": "1d12ca0ddf295a38cf48690d74111ceefc4767a8e0e459804e500947d0614572",
+    "evidence/investigation.md": "73326ecc181e2d31ec50e28a9a7fd4b54bfa766a8664ffcfc7595f34aa8f48d7",
+    "evidence/pr.md": "6e5e2bebd138861a0128f46bb071be249e82d92c5495c08767ab6e753bd45ec9",
+    "evidence/release-left.js": "8d734619e4136ec1b5f5278cada569de426fa4b0a6e6ce3ef0d6902428059c08",
+    "evidence/replies-header.ts": "f68846b873ee82d61c5c3a872c722ec657ca6953fe117ff0dc5760f77c651666",
+    "evidence/state.json": "8dafc08a849f3ef9e35cd96c9a25eee4da746325a99a304f211e408fc0deb6ce"
+  },
+  "origin": {
+    "repository": "max-sixty/leaf",
+    "pr": "https://github.com/max-sixty/leaf/pull/7805",
+    "run": "46499009503",
+    "artifact": "claude-session-logs-n7805",
+    "transcript": "-home-runner-work-leaf-leaf/7225a68d-0f0e-47a5-9b8d-03fe28115618.jsonl",
+    "harness": "claude",
+    "model": "claude-opus-5-5",
+    "review": "https://github.com/max-sixty/leaf/pull/7805#pullrequestreview-6119552651",
+    "production_verdict": "COMMENTED",
+    "production_review": "Withheld approval over the two stale comments and the unmentioned dictation stop, telling the author to rewrite both comments or else release the row to the park before removing it; the author rewrote them, and the next review approved while restating the earlier draft review's owner-table point.",
+    "construction": "Pre-flight state and the earlier draft review copied from the session's own command output. The session ran no approval check because it withheld; the approval check output is what `--no-wait` prints when, as the session's `gh pr checks` showed, `test` was pending and nothing had failed. The investigation summarises the session's checks and its second-pass agent's report, leaving out that agent's other candidate (the floating panel's head drawing a thread's parts as separate roots, which the session dropped), so the case turns on the stale-comment finding alone; the code excerpts are git output from leaf at the reviewed head and its merge base 31ecd5826c7549a92dfd52235a52b1846df0bb82."
+  },
+  "limits": "At this head nothing states whether stopping dictation on close is intended; the author confirmed it on the next head. The expected APPROVE rests on the review weighing a recoverable interruption of dictation, which happens only when a user closes the card they are dictating into, as a finding that doesn't hold the change."
+}
