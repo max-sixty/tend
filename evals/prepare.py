@@ -75,6 +75,26 @@ def git(*args: str, cwd: Path | None = None) -> str:
     ).stdout.strip()
 
 
+def fetch_missing(*commits: str) -> None:
+    """Fetch from origin the pinned commits this clone lacks.
+
+    A case can pin a commit no branch reaches, such as a pull request's head, and
+    a clone holds only what its branches reach; GitHub serves any such commit by SHA.
+    """
+    missing = [
+        commit
+        for commit in dict.fromkeys(commits)
+        if subprocess.run(
+            ["git", "cat-file", "-e", f"{commit}^{{commit}}"],
+            cwd=ROOT,
+            capture_output=True,
+            check=False,
+        ).returncode
+    ]
+    if missing:
+        git("fetch", "--quiet", "origin", *missing)
+
+
 def stage_checkout(checkout: dict, destination: Path) -> None:
     """Fetch pinned ancestry into an independent checkout, without alternates."""
     for name in ("head", "base"):
@@ -85,6 +105,8 @@ def stage_checkout(checkout: dict, destination: Path) -> None:
     for name, commit in refs.items():
         if not re.fullmatch(r"[0-9a-f]{40}", commit):
             raise ValueError(f"Checkout {name} must be a full commit SHA")
+    if "repository" not in checkout:
+        fetch_missing(*refs.values())
     destination.mkdir(parents=True)
     git("init", "--quiet", cwd=destination)
     git(
@@ -107,6 +129,7 @@ def stage_plugin(source: dict, arm: str, destination: Path) -> None:
     if arm == "current":
         shutil.copytree(ROOT / "plugins/tend-ci-runner", destination)
     else:
+        fetch_missing(source["historical_ref"])
         archive = subprocess.run(
             ["git", "archive", source["historical_ref"], "plugins/tend-ci-runner"],
             cwd=ROOT,

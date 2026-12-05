@@ -258,6 +258,33 @@ def test_trajectory_checkout_is_pinned_and_independent(
     )
 
 
+def test_commits_no_branch_reaches_are_fetched_from_origin(
+    repository, tmp_path, monkeypatch
+):
+    upstream = repository
+    base = git(upstream, "rev-parse", "HEAD")
+    clone = tmp_path / "clone"
+    git(tmp_path, "clone", "--quiet", str(upstream), str(clone))
+    # A pull request's head: a commit the upstream keeps under a ref no clone fetches.
+    (upstream / "plugins/tend-ci-runner/skills/run-tend/SKILL.md").write_text(
+        "---\nname: run-tend\n---\nGuidance at the pull request's head.\n"
+    )
+    head = commit(upstream, "Pull request head")
+    git(upstream, "update-ref", "refs/pull/1/head", head)
+    git(upstream, "reset", "--quiet", "--hard", base)
+    monkeypatch.setattr(prepare, "ROOT", clone)
+    with pytest.raises(subprocess.CalledProcessError):
+        git(clone, "cat-file", "-e", f"{head}^{{commit}}")
+
+    plugin = tmp_path / "historical"
+    prepare.stage_plugin({"historical_ref": head}, "historical", plugin)
+    assert "pull request's head" in (plugin / "skills/run-tend/SKILL.md").read_text()
+
+    destination = tmp_path / "checkout"
+    prepare.stage_checkout({"head": head, "base": base}, destination)
+    assert git(destination, "rev-parse", "HEAD") == head
+
+
 def test_external_trajectory_preserves_instructions_and_runs_case_setup(
     repository, tmp_path, monkeypatch
 ):
