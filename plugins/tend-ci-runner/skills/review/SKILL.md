@@ -127,7 +127,7 @@ What counts as core is repo-specific; let the project's own instruction files, a
 
 **An `APPROVE` tells the maintainer the whole PR is worth merging, which takes more than being correct.** Before one, including after a trivial increment, and on a self-authored PR before the silence that stands in for one, say in the session who loses what if this never merges and how they come to need it (a report, or a case the author constructed), what it adds that later changes must keep working, and the cheapest other way to get that benefit, including changing nothing. Approve when the benefit pays for what it adds, no other way costs materially less, and no finding holds the change. Otherwise submit `COMMENT` naming what holds it: the cost, the cheaper way, or the finding. A `COMMENT` leaves the decision with the maintainer, and an `APPROVE` tells them none is needed.
 
-**A finding holds the change only when it is worth another round before merging.** Weigh what the code's users and maintainers would see if the PR merged as it stands, how often, and how hard that would be to undo afterwards. A defect on a path people take, a regression, or a mistake in an interface others will build on usually holds it. A path nothing reaches yet, a comment or document left describing the old behavior, or a cleanup a later change can make usually doesn't. Tell the author those too, in the review body; an `APPROVE` that carries them leaves the author free to take each one up or leave it.
+**A finding holds the change only when it is worth another round before merging.** Weigh what the code's users and maintainers would see if the PR merged as it stands, how often, and how hard that would be to undo afterwards. A defect on a path people take, a regression, or a mistake in an interface others will build on usually holds it. A path nothing reaches yet, a comment or document left describing the old behavior, or a cleanup a later change can make usually doesn't. Tell the author those too; an `APPROVE` that carries them leaves the author free to take each one up or leave it.
 
 **Unless the author withheld merge readiness.** When the PR body — or a later comment from the author or a maintainer — says the change should not merge yet — "should not merge until…", "not ready", design questions the author calls unresolved — the verdict is withheld the same way the draft flag withholds it, and plenty of contributors state it in prose rather than toggling draft. Submit `COMMENT` instead, naming the stated blocker that holds the verdict. Your own findings being closed out does not clear it: "everything the reviewer raised is fixed" and "the author says this must not merge" are independent conditions, and only whoever stated the blocker retracts it. The asymmetry is why this is worth a condition: withholding a warranted approval costs a re-review on the next push, while an `APPROVE` standing on a PR its author gated is a wrong outward signal that persists until someone notices.
 
@@ -218,7 +218,7 @@ Every review POST passes its `gh api` command to the preflight after `--`, which
 
 Post at most one review per run. Give the current-head verdict (**approve** or **comment**, never "request changes") per the rules above. If the dedup rule above left nothing new and a prior unresolved bot thread still holds the change, post nothing; the earlier review remains the active verdict. Post reviews through the reviews endpoint, not `gh pr comment`. Note: a `COMMENT` review requires a non-empty body — if there's nothing to say and no prior concern stands, use the approve-with-empty-body pattern.
 
-**An inline comment is for a finding that holds the change.** It opens a thread, which reads as a hold until someone resolves it. So a finding that holds the change goes on the line it concerns, and every other finding goes in the review body, cited as **Citing code outside the diff** describes, unless it carries a `suggestion` block, which GitHub shows only inline. A holding finding on lines outside the diff goes in the body too.
+**Post each finding as an inline comment on the line it concerns.** A finding on lines outside the diff goes in the review body, cited as **Citing code outside the diff** describes.
 
 Build the review payload — inline comments, `commit_id`, the preflight-wrapped POST — per `references/inline-comments.md`, which also carries the 422 recovery.
 
@@ -253,7 +253,7 @@ Leave the other findings in the review for a maintainer to weigh. Every fix is a
 
 If the rounds are thrashing, with findings of one kind recurring or each fix drawing the next finding, hold your own view of the change with less confidence. Lean the way the project leans, and say in the review that the approach is what's in question.
 
-**Human PRs** (`author: human`): the findings are the author's to act on. Push to their branch only when they ask.
+**Human PRs** (`author: human`): Offer to push a commit when the fixes are mechanical and correctness is obvious. Only push after the author accepts.
 
 ```bash
 gh pr checkout <number>

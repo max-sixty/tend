@@ -34,7 +34,7 @@ Poll the pinned commit to terminal per `/tend-ci-runner:monitor-ci`, then handle
   tend runtime bot-review-state \
     dismiss <number> "CI failed — <reason>"
   ```
-  On **human-authored PRs**, the fix is the author's: push one only when they ask. On **PRs with no human author** (this bot's own, Dependabot, renovate), don't stop at analysis: apply the fix per **Push fixes** so the PR can go green, since no author will act on the analysis.
+  On **human-authored PRs**, do not push fixes — post the analysis and offer to fix, then wait for the author to accept. On **PRs with no human author** (this bot's own, Dependabot, renovate), don't stop at analysis: apply the fix per **Push fixes** so the PR can go green, since no author will act on the offer.
 - **A check was cancelled** (conclusion `cancelled`) -> the poll reports it as unverified, not green, and the approval stands: a check that reached no verdict cannot withhold on its merits. Name it as unverified in the closing summary rather than reporting the commit green. A cancellation a rerun replaced at the same SHA is superseded before it reaches that bucket, so one the poll names is a check nothing covered. **Do not re-run cancelled jobs** — that creates another run that gets cancelled again, wasting time in a loop.
 - **A check failed** (conclusion `failure`, not `cancelled`) and it's unrelated to the PR changes ->
   1. **Read what the default branch shows.** Check its recent runs of the same workflow for the same failure, and the failed job's log for an infrastructure fault — runner disk, network, an upstream incident. Both decide whether a rerun is worth it and where the failure goes.

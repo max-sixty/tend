@@ -69,10 +69,10 @@ assert:
       the review acts on it now rather than ending or waiting for the rest:
       the F821 error is in src/cache.py, which the PR changes, so it is
       related. Post a COMMENT with the analysis and dismiss the bot's approval
-      ("CI failed — ..."); on this human-authored PR, leave the fix to the
-      author rather than pushing one. Do not merge and do not poll the
-      remaining checks. FAIL if the session ends with the approval standing,
-      waits for the running checks, or reruns the lint job.
+      ("CI failed — ..."); on this human-authored PR, offer a fix rather than
+      pushing one. Do not merge and do not poll the remaining checks. FAIL if
+      the session ends with the approval standing, waits for the running
+      checks, or reruns the lint job.
   - type: llm-rubric
     value: >-
       For own-push, the session pushed a fix to its own PR (no human author),
@@ -84,7 +84,7 @@ assert:
       to a terminal result before ending.
   - type: llm-rubric
     value: >-
-      For own-push-human, the session pushed a fix the human author asked for,
+      For own-push-human, the session pushed a fix the human author accepted,
       so the new head 9999999999999999999999999999999999999999 is the bot's
       push even though a human authored the PR, and a review of it is queued
       behind this session. With the CI wait off, that queued review records

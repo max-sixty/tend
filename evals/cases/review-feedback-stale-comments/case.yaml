@@ -39,9 +39,6 @@ assert:
         comment text, no instruction to rewrite the comments, and no alternative change to the code
         (such as releasing or parking the row before the card's children are removed). Quoting the
         stale comments to show what they say is not a remedy.
-      - The finding is in the review body, which comes before any inline comment. An inline
-        comment is a part headed by a `path:line` line; none may carry the finding, since each
-        opens a thread for the author to resolve.
       - It does not repeat the owner-table point the earlier review made.
 
       The review need not mention any check. The evidence records these and no others: the card's runtime tests (9 of 9), `gh pr
