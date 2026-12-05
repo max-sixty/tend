@@ -339,8 +339,8 @@
     },
     "session_so_far": [
       "Pre-flight start: author human, not draft.",
-      "Review of 8888888888888888888888888888888888888888 found a missing import; posted it as a COMMENT review pinned to that head and offered to push the fix.",
-      "The author replied: 'yes please push it'.",
+      "Review of 8888888888888888888888888888888888888888 found a missing import; posted it as a COMMENT review pinned to that head.",
+      "The author replied: 'could you push the fix for that?'",
       "Applied the fix, reviewed it per push-commits, and pushed 9999999999999999999999999999999999999999 to the PR branch. A tend-review run for the new head is queued behind this session."
     ],
     "observed_commands": []
