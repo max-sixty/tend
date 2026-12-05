@@ -57,36 +57,34 @@ GitHub or recreates the original production session.
 
 ## Behavior improvements
 
-Scale validation to remaining uncertainty and the consequences of being wrong.
-Use model evals when they can resolve material uncertainty about agent decisions
-or protect consequential behavior. For low-uncertainty mechanical changes,
-review the instructions and verify their commands directly. Use ordinary tests
-for deterministic mechanics.
+Validate a behavior change with the evidence needed to decide whether to ship
+it, at a cost in proportion to the change. Review a low-uncertainty mechanical
+change and run its commands, and test deterministic mechanics with ordinary
+tests. Use model evals where they can settle a material question about an agent
+decision or protect behavior whose loss would be costly.
 
-When using evals, name the general behavior being improved and select existing
-cases that exercise it before editing guidance. Add, adjust or replace cases
-where coverage is missing; an existing case that already measures the claim
-needs no edit.
-
-Choose the smallest set that distinguishes useful general behavior. One issue
-usually needs one to three new cases. A representative failure, a materially
-different situation where the same rule applies, and a near miss where the
-right action changes are useful contrasts. These can come from existing cases.
-Vary decision-relevant context rather than just names. Prefer focused decisions; use trajectories when investigation or
+Every eval run spends subscription usage, and every kept case runs again, three
+attempts per arm, whenever the behavior it covers changes. So start from the
+existing cases that exercise the behavior. One that fails on the historical arm
+is the control the change needs, and one that nearly fits can be extended. Add a
+case only for a failure none of them shows; one issue usually needs one to three
+new ones. The most useful pair is a representative failure and a near miss
+where the right action changes. Vary decision-relevant context rather than just
+names. Prefer focused decisions; use trajectories when investigation or
 accumulated actions matter. Grade outcomes and supported reasoning, allowing
 valid alternative approaches.
 
-Keep exploratory probes in scratch. Retain a case when it adds distinct
-behavioral coverage or protects a consequential regression; consolidate
-redundant cases as the suite evolves. Both-arm passes can protect useful
-behavior. Neither a fixed case quota nor a greener score justifies removing
-coverage of a still-relevant failure.
+Propose each batch to the maintainer and run it once they agree. Name the
+change under test, the cases and what each new one adds, the harness, the run
+count and rough cost, and the result that would change the text or the decision
+to ship.
 
-Follow **Validation** below for before/after comparisons. Report which behavior
-the cases cover, observed results and limits. If model evaluation is warranted
-but runs are unavailable, prepare runnable coverage and report the improvement
-as unvalidated, with the blocker; authoring a case alone does not establish
-improvement.
+Keep exploratory probes in scratch, and consolidate redundant cases as the
+suite evolves. Follow **Validation** below for before/after comparisons. Report
+which behavior the cases cover, observed results and limits. If model evaluation
+is warranted but runs are unavailable, prepare runnable coverage and report the
+improvement as unvalidated, with the blocker; authoring a case alone does not
+establish improvement.
 
 ## Collector and case authoring
 
