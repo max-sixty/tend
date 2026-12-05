@@ -34,12 +34,7 @@ tend runtime review-preflight post <number> -- \
 
 **Do not** use `-f 'comments[0][path]=...'` flag syntax — `gh api` converts array indices to object keys, which GitHub rejects.
 
-A comment spans lines when it sets `start_line` as well as `line`. Where a comment carries a `suggestion` block (**Submit** says when), GitHub **replaces** every line in that range with the block's content, so any line in the range that the block doesn't reproduce is **deleted**. Before posting one:
-
-1. **Read the exact lines** `start_line` through `line` from the diff hunk.
-2. **Diff mentally**: every line in that range must either appear (possibly modified) in the replacement text, or be a line you intend to delete. If any line would be silently dropped, **shrink the range** or include the line in the replacement.
-3. **Cap the range at ~10 lines.** Larger suggestions are error-prone and hard to review; split one that spans more.
-4. **Never span markdown fences.** If the range includes a `` ``` `` line, GitHub's suggestion parser may consume it as a delimiter, corrupting the result. Shrink the range to avoid the fence.
+A `suggestion` block (**Submit** says when) replaces every line from `start_line` (or `line` alone) to `line`, deleting each one the block doesn't reproduce. Keep the range to a few lines read from the diff hunk, clear of markdown fences, which GitHub's parser can take as the block's delimiter.
 
 ## Recovering from inline comment 422 errors
 
