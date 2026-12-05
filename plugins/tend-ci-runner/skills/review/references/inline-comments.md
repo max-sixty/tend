@@ -10,7 +10,7 @@ Post a review with a body or inline comments through the review API. First compo
 `````bash
 cat > "$TMPDIR/review-payload.json" << 'ENDJSON'
 {
-  "event": "APPROVE",
+  "event": "COMMENT",
   "comments": [
     {
       "path": "example/file.txt",
