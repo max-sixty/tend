@@ -55,5 +55,5 @@ project-wide signal.
 
 Before responding to a comment or review, confirm the triggering actor
 isn't the bot itself, and exit silently when it is. That includes a review
-your review workflow left on your own PR: the session that posts it applies
+your review workflow left on your own PR: the session that posts it acts on
 the findings it raised.

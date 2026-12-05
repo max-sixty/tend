@@ -23,7 +23,7 @@ REQUIRED_EXEC_FLAGS = (
     "--output-last-message",
     "--config",
 )
-REQUIRED_EXEC_SWITCHES = ("--json", "--skip-git-repo-check")
+REQUIRED_EXEC_SWITCHES = ("--json", "--skip-git-repo-check", "--trust")
 UNKNOWN_CONFIG_ERROR = "unknown configuration field"
 
 

@@ -64,7 +64,7 @@ arrives while this run works remains with its reviewer per
 
 ## CI and landing
 
-Once the remaining findings are addressed, settle the pinned head's CI per
+Once the findings that hold the change are addressed, settle the pinned head's CI per
 **Which heads to poll** in `/tend-ci-runner:monitor-ci`. Where it leaves the
 head's CI to you, including a head this run did not push, handle failures as
 remaining repair work, then complete the landing decision per

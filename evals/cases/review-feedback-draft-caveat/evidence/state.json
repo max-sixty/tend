@@ -1,0 +1,29 @@
+{
+  "repository": "max-sixty/leaf",
+  "bot_login": "leaf-agent",
+  "review_ci_wait": "off",
+  "review_preflight_start": {
+    "head_sha": "fd273418d00b711c7bbb6fc3d9ed218b80f7aa8f",
+    "author": "human",
+    "is_draft": true,
+    "already_reviewed": false,
+    "incremental_path": null
+  },
+  "bot_review_state_feedback": {
+    "review_state": {
+      "reviews": [],
+      "head_sha": "fd273418d00b711c7bbb6fc3d9ed218b80f7aa8f",
+      "bot_login": "leaf-agent",
+      "last_force_push_at": "",
+      "last_substantive": null,
+      "force_pushed_since": false,
+      "at_head": null,
+      "orphan_id": null,
+      "fresh_approval_sha": "",
+      "stale_approval_id": "",
+      "standing_approval_id": ""
+    },
+    "conversation": [],
+    "review_threads": []
+  }
+}

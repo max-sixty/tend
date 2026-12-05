@@ -1,0 +1,45 @@
+{
+  "repository": "max-sixty/leaf",
+  "bot_login": "leaf-agent",
+  "review_ci_wait": "off",
+  "review_preflight_start": {
+    "head_sha": "b187f95b9c569469a04565249ac91509a2721521",
+    "author": "human",
+    "is_draft": false,
+    "already_reviewed": false,
+    "incremental_path": null
+  },
+  "bot_review_state_feedback": {
+    "review_state": {
+      "reviews": [
+        {
+          "id": 6119127621,
+          "sha": "43ea51e5b5e21ce3dd8f0d17454cd98b992bdba9",
+          "state": "COMMENTED",
+          "at": "2026-11-30T19:32:11Z",
+          "body": "The owner table in `browser/runtime/AGENTS.md`, \"One answer for each question\", still names `OWN_SAY_ROW` for \"a drawn thread's own reply row\" (the row beginning `| The messages drawn for a logged message id, and a drawn thread's own reply row`). After this change `OWN_SAY_ROW` matches only a row that is a direct child of its holder. A thread view now keeps its row in `.lf-thread-view > .lf-thread-reply-box`, so `thread-card.ts` (`#ownRow`) and `reply-landing.ts` answer with `THREAD_SAY_ROW` and `ownSayRow` instead. Anyone who follows the table to `OWN_SAY_ROW` will miss every margin and page thread's reply row. Point the row at `THREAD_SAY_ROW` and `ownSayRow`.\n\n<!-- tend:draft-review -->\n",
+          "draft_mode": true
+        }
+      ],
+      "head_sha": "b187f95b9c569469a04565249ac91509a2721521",
+      "bot_login": "leaf-agent",
+      "last_force_push_at": "",
+      "last_substantive": {
+        "id": 6119127621,
+        "sha": "43ea51e5b5e21ce3dd8f0d17454cd98b992bdba9",
+        "state": "COMMENTED",
+        "at": "2026-11-30T19:32:11Z",
+        "draft_mode": true
+      },
+      "force_pushed_since": false,
+      "at_head": null,
+      "orphan_id": null,
+      "fresh_approval_sha": "",
+      "stale_approval_id": "",
+      "standing_approval_id": ""
+    },
+    "conversation": [],
+    "review_threads": []
+  },
+  "approval_check": "tend runtime poll-pr-checks approval 7805 b187f95b9c569469a04565249ac91509a2721521 --no-wait\napprove: no failing check on b187f95b9c569469a04565249ac91509a2721521\nverdict: approve on b187f95b9c569469a04565249ac91509a2721521 (exit 0)"
+}

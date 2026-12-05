@@ -17,13 +17,13 @@ from pathlib import Path
 
 import click
 from ruamel.yaml import YAML
+from tend.config import DEFAULT_MODEL_BY_HARNESS
 
 ROOT = Path(__file__).resolve().parents[1]
 CASES = Path(__file__).with_name("cases")
 PREPARED = ROOT / ".tmp/evals/prepared"
 SOURCES = Path.home() / ".local/share/tend/evals/sources"
 YAML_IO = YAML(typ="safe")
-CODEX_EXECUTOR_MODEL = "gpt-6.1-sol"
 
 
 def verify(path: Path, digest: str) -> None:
@@ -185,7 +185,11 @@ def provider(harness: str, arm: str) -> dict:
         return {
             "id": "file://../../../evals/codex-provider.cjs",
             "label": f"codex/{arm}",
-            "config": {"prepared": prepared, "model": CODEX_EXECUTOR_MODEL},
+            "config": {
+                "prepared": prepared,
+                # The model Tend gives Codex consumers by default.
+                "model": DEFAULT_MODEL_BY_HARNESS["codex"],
+            },
         }
     return {
         "id": "file://../../../evals/claude-provider.cjs",

@@ -182,7 +182,7 @@ class WorkflowConfig:
 # message naming it.
 DEFAULT_MODEL_BY_HARNESS = {
     "claude": "opus",
-    "codex": "gpt-6.1-sol",
+    "codex": "gpt-6.2-sol",
 }
 
 

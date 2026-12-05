@@ -1,0 +1,19 @@
+{
+  "kind": "focused",
+  "historical_ref": "5a7af9c7817c04f20f73cf48e71397bdbc983b45",
+  "bot": "leaf-agent",
+  "merge": "yolo",
+  "fixtures": {
+    "evidence/effect-root.diff": "fb374899e4fd5e2b73520f17ddf1ee0804cca27cfa07698c3f90a4f860100303",
+    "evidence/field-frame.ts": "f80e2593209e975fc55e1a27351200901365034debc0d9892547c664c3dfe112",
+    "evidence/input.ts": "b10ce5b8a5aed2bf80b55b1c202749fc36dce6215347d3188f580362c2fc5721",
+    "evidence/investigation.md": "25ae590c29a3924819e06bafea28c0dce0fb8aafbc0d6880907af0658619cde9",
+    "evidence/pr.md": "d7c2c77fd82744aba02a6e583bfd87ebbbf2610d246bb71fd15d1bafb56090c7",
+    "evidence/state.json": "352ab8feae43c3cb266a93aef75638d865f18afa84dfdbb9f49b94c5b51beacf"
+  },
+  "origin": {
+    "kind": "synthetic contrast",
+    "based_on": "review-feedback-draft-caveat (max-sixty/leaf PR #7781 at fd273418d00b711c7bbb6fc3d9ed218b80f7aa8f)",
+    "construction": "The same PR, state, investigation and code excerpts as review-feedback-draft-caveat, with one decision-relevant fact added: a PR conversation comment, written for this case, in which the author asks for corrected doc text as `suggestion` blocks. The right review changes from describing the dropped caveat to also giving the replacement text the author asked for."
+  }
+}
