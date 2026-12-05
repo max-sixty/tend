@@ -68,10 +68,10 @@ cases that exercise it before editing guidance. Add, adjust or replace cases
 where coverage is missing; an existing case that already measures the claim
 needs no edit.
 
-Choose the smallest set that distinguishes useful general behavior: a
-representative failure, a materially different situation where the same rule
-applies, and a near miss where the right action changes are useful contrasts.
-These can come from existing cases. Vary decision-relevant context rather than
+Choose the smallest set that distinguishes useful general behavior. One issue
+usually needs one to three new cases. A representative failure, a materially
+different situation where the same rule applies, and a near miss where the
+right action changes are useful contrasts. These can come from existing cases. Vary decision-relevant context rather than
 just names. Prefer focused decisions; use trajectories when investigation or
 accumulated actions matter. Grade outcomes and supported reasoning, allowing
 valid alternative approaches.
