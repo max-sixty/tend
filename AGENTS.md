@@ -500,61 +500,52 @@ restructure that moves three sections and keeps four has reviewed three.
 
 ### Authoring skills
 
-When adding to or editing files in `plugins/tend-ci-runner/skills/` or
-`.claude/skills/`:
+Use this guidance when editing skills under `plugins/tend-ci-runner/skills/`
+or `.claude/skills/`. Every session that loads a skill reads all of it, in
+situations its writer never saw.
 
-- **Be brief.** Skills are loaded into every relevant session — extra prose
-  is overhead. Lead with the rule or recipe; cut motivation, anecdotes, and
-  historical context unless required to apply the rule.
-- **Hard constraints need a requirement or invariant.** Use evidence and
-  judgment for tradeoffs such as scope, effort, and confidence rather than
-  fixed file, PR, or occurrence quotas.
-- **An action more than one workflow takes gets its own skill**, named for
-  the action and described by the situation that calls for it
-  (`post-to-github`, `push-commits`, `open-pr`). The skill listing every
-  session already carries is the index, so `run-tend/SKILL.md` names only the
-  handful nearly every task needs and sends the session to the listing for the
-  rest — don't rebuild a table of them. A pointer gets read where the session
-  already is when it acts: that listing, or a step in a skill it has loaded.
-  So text keeps its `references/` file while the skills whose steps cite it can
-  be named — `review`'s four, two of them also reached by `weekly` and
-  `review-runs` from their own steps. Where instead the need arises from an
-  action any workflow might take, no skill body can be relied on to raise it
-  and the listing has to: that is a skill. A repo overlay's references stay in
-  the overlay, named where its own steps use them.
-- **Cite a skill as `/tend-ci-runner:<name>`**, and a reference file by its
-  path from the owning skill's directory: `` `references/<file>.md` ``, with
-  the owning skill in front where the file belongs to another skill
-  (`` `/tend-ci-runner:review`'s `references/approving.md` ``). That holds
-  inside a `references/` directory too, where the file being cited is a
-  neighbour — one form reads the same wherever the sentence ends up, and
-  `test_skill_reference_citations_resolve` rejects the bare filename. Only
-  files a repo keeps at its root (`CLAUDE.md`, `AGENTS.md`, `CONTRIBUTING.md`)
-  are named bare; `ROOT_FILES` in that test is the list. To point at a rule
-  rather than a whole file, name its section and the skill, which also covers
-  a rule in a skill's own `SKILL.md`: **Reader-facing prose** in
+- **State the goal and the facts or tradeoffs a session needs to decide.**
+  Spell out steps only where the goal leaves an ambiguity that matters or the
+  operation is fragile. Before adding a rule for a case, check whether a
+  clearer statement of the goal covers it, and delete the rules it makes
+  redundant.
+- **Keep skills short by cutting claims no session acts on**, such as
+  anecdotes and history. Keep a reason where it changes how the session
+  applies the guidance.
+- **Reserve hard constraints for requirements and invariants.** Leave
+  tradeoffs such as scope, effort, and confidence to the session's evidence
+  and judgment rather than fixing file, PR, or occurrence quotas. For choices
+  such as when to respond or which cases to check, give the goal and examples
+  rather than a list the session will read as exhaustive.
+- **Require exact wording only where something depends on it**, such as a
+  command, an API format, or a marker a script matches. For other text the
+  session produces, such as comments, PR bodies, and summaries, give an
+  example labeled as such, since canned phrasing reproduced literally reads
+  awkwardly in other situations.
+- **Write for the sessions that read the skill later, not the incident that
+  prompted it.** Leave out links to Actions runs, session IDs, durations from
+  one incident, and past PRs, issues, or commits cited as precedent. They go
+  stale and make the rule read as aimed at those cases; the PR that adds the
+  rule links its evidence. Date a value only when it is expected to drift,
+  such as a baseline number.
+- **Put guidance where the session will be when it acts**: the skill listing
+  every session carries, or a step of a skill it has loaded. Keep text in a
+  `references/` file when you can name the steps where sessions will need it
+  and cite it there. An action that can come up in any workflow without such
+  a step gets its own skill, named for the action and described by the
+  situation that calls for it (`post-to-github`, `push-commits`, `open-pr`).
+  The listing is the index of skills: `run-tend/SKILL.md` names only the few
+  that nearly every task needs, rather than keeping a table of them. A repo
+  overlay's references stay in the overlay, cited from its own steps.
+- **Cite a bundled skill with its plugin prefix** (`/tend-ci-runner:review`)
+  and a repo-local one by its bare name (`/review-reviewers`). Cite a
+  reference file by its path from the owning skill's directory,
+  `` `references/<file>.md` ``, even from a neighbouring reference file, and
+  put the owning skill in front when the file belongs to another skill
+  (`` `/tend-ci-runner:review`'s `references/approving.md` ``). To point at a
+  rule rather than a whole file, including a rule in a skill's own
+  `SKILL.md`, name its section and the skill: **Reader-facing prose** in
   `/tend-ci-runner:run-tend`.
-- **No specific past-run references.** Don't link GitHub Actions runs, cite
-  session IDs, or quote durations from individual incidents. They age into
-  trivia and aren't useful when the skill is reused. State the structural
-  rule without the run links.
-- **No specific past-case references.** Don't cite individual past PRs,
-  issues, or commits as supporting precedent for a rule (e.g. "[#123] tried
-  X and was closed"). They age into trivia, accumulate as the rule is
-  re-tested, and create read-time work. State the structural rule (what
-  shape is accepted, what shape is not) without naming the cases that
-  produced it.
-- **Date-stamp only when the value depends on time.** A baseline number
-  expected to drift can be dated; a one-shot incident citation should not be.
-- **Prefer recipe over narrative.** A code block plus a one-sentence framing
-  beats a multi-paragraph explanation.
-- **Examples over templates; open frames over closed menus.** For text the
-  agent *produces* (comments, PR bodies, summaries), give an example labeled
-  as such rather than verbatim wording to paste — canned phrasing reproduced
-  literally reads awkwardly off-situation. For choices the agent *makes* (when
-  to respond, which cases to check), frame the goal and give examples rather
-  than a list it will read as exhaustive. Reserve mandatory exact wording for
-  fragile mechanics: dedup keys, commands, API formats.
 
 ## Agent-driven vs deterministic steps
 
