@@ -165,6 +165,8 @@ def test_run_withholds_runner_credentials_and_preserves_message_on_failure(
     _, agent_home, _ = _set_sandbox_env(tmp_path, monkeypatch)
     run_dir = agent_home / "run"
     run_dir.mkdir()
+    stale_output = run_dir / "codex-final-message.md"
+    stale_output.write_text("stale message")
     monkeypatch.setenv("GITHUB_TOKEN", "real-github-token")
     monkeypatch.setenv("GITHUB_ENV", "/runner/github-env")
     monkeypatch.setenv("GITHUB_ACTOR", "octocat")
@@ -188,22 +190,11 @@ def test_run_withholds_runner_credentials_and_preserves_message_on_failure(
             "TEND_AUTO_MEMORY_DIRECTORY", "/var/tmp/tend-auto-memory.test"
         )
     calls: list[tuple[list[str], dict[str, object]]] = []
-
-    def run(args: list[str], **kwargs: object):
-        calls.append((args, kwargs))
-        return _result(args)
-
-    monkeypatch.setattr(codex_runner, "_run", run)
     _fake_supervise(monkeypatch, calls, 7)
 
     assert codex_runner.run_codex() == 7
-    codex = next(args for args, _kwargs in calls if "/opt/codex/bin/codex" in args)
-    assert codex[codex.index("--output-last-message") + 1] == str(
-        run_dir / "codex-final-message.md"
-    )
-    launch, kwargs = next(
-        (args, options) for args, options in calls if "/opt/codex/bin/codex" in args
-    )
+    assert not stale_output.exists()
+    [(launch, kwargs)] = calls
     assert kwargs == {"timeout_sec": 900}
     assert "GITHUB_TOKEN=real-github-token" not in launch
     assert "GITHUB_ENV=/runner/github-env" not in launch
@@ -273,20 +264,10 @@ def test_run_uses_staged_subscription_auth_without_responses_proxy(
             "TEND_AUTO_MEMORY_DIRECTORY", "/var/tmp/tend-auto-memory.test"
         )
     calls: list[tuple[list[str], dict[str, object]]] = []
-
-    def run(args: list[str], **kwargs: object):
-        calls.append((args, kwargs))
-        if "/usr/bin/test" in args:
-            return _result(args, returncode=1)
-        return _result(args)
-
-    monkeypatch.setattr(codex_runner, "_run", run)
     _fake_supervise(monkeypatch, calls, 0)
 
     assert codex_runner.run_codex() == 0
-    launch, kwargs = next(
-        (args, options) for args, options in calls if "/opt/codex/bin/codex" in args
-    )
+    [(launch, kwargs)] = calls
     assert kwargs == {"timeout_sec": 900}
     assert all(not item.startswith("OPENAI_API_KEY=") for item in launch)
     assert "NO_PROXY=" not in launch
@@ -332,7 +313,6 @@ def _run_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("PROMPT", "Review this")
     monkeypatch.setenv("AUTH_MODE", "subscription")
     monkeypatch.setenv("TEND_INSIDE_SANDBOX", "1")
-    monkeypatch.setattr(codex_runner, "_run", lambda args, **_: _result(args))
 
 
 def test_run_exports_when_the_bound_stops_it(

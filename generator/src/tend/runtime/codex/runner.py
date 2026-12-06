@@ -178,7 +178,7 @@ def run_codex() -> int:
     else:
         raise ValueError(f"unknown AUTH_MODE: {auth_mode or '<unset>'}")
     output_file = _required_path("TEND_RUN_DIR") / "codex-final-message.md"
-    _run(["/usr/bin/rm", "-f", "--", str(output_file)])
+    output_file.unlink(missing_ok=True)
     model = os.environ.get("MODEL", "")
     args = [
         codex,
