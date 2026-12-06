@@ -214,7 +214,8 @@ def check_links(body_path: Path) -> None:
 @click.argument("profile", type=click.Choice(["review-reviewers", "review-runs"]))
 @click.argument("prefixes", nargs=-1)
 def list_runs(profile: str, prefixes: tuple[str, ...]) -> None:
-    """List the runs since the previous successful review sweep."""
+    """List the runs since the previous successful review sweep, across `tend-*`
+    and any additional workflow prefixes."""
     _run(lambda: list_recent_runs.main(profile, prefixes))
 
 
@@ -341,7 +342,7 @@ def tokens(since: str | None, hours: int | None, prefixes: tuple[str, ...]) -> N
         )
     if since is not None:
         try:
-            completed_after = token_report._parse_time(since.strip())
+            completed_after = list_recent_runs.parse_time(since.strip())
         except ValueError as error:
             raise click.BadParameter(
                 f"not an ISO timestamp: {since!r}", param_hint="--since"

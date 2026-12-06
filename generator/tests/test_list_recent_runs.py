@@ -425,6 +425,27 @@ def test_workflows_filtered_by_prefix(env: dict[str, str]) -> None:
     assert not any(" ci " in f for f in fetches)
 
 
+def test_extra_prefixes_add_to_tend_workflows(env: dict[str, str]) -> None:
+    """An extra prefix widens the `tend-*` set rather than replacing it, the
+    same as `token-report`, so both reports cover one fleet."""
+    Path(env["WF_JSON"]).write_text(
+        json.dumps(
+            [{"name": "tend-review"}, {"name": "review-reviewers"}, {"name": "ci"}]
+        )
+    )
+    _anchor(env, (555, NOW - 5400))
+
+    result = _run(env, "review-")
+
+    assert result.returncode == 0, result.stderr
+    fetched = {
+        line.split("--workflow ")[1].split(" --")[0]
+        for line in Path(env["GH_CALLS"]).read_text().splitlines()
+        if line.startswith("run list") and "--status success" not in line
+    }
+    assert fetched == {"tend-review", "review-reviewers"}
+
+
 def test_overlapping_prefixes_do_not_double_count(env: dict[str, str]) -> None:
     """A workflow matched by two prefixes is fetched twice; its runs must
     still appear once, or the caller reports a doubled census."""

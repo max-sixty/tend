@@ -8,23 +8,21 @@ import subprocess
 import sys
 import tempfile
 import zipfile
-from datetime import UTC, datetime, timedelta
+from datetime import datetime
 from pathlib import PurePosixPath
 from typing import Any
 
+from tend.runtime.ci.list_recent_runs import (
+    CREATION_CUSHION,
+    RUN_LIMIT,
+    parse_time,
+    stamp,
+    tend_workflows,
+)
 from tend.runtime.shared import _common
 
-RUN_LIMIT = 1000
 # The most a page of the repository's artifact listing holds.
 ARTIFACT_PAGE = 100
-# A run is priced when it *completed* in the window, matching how
-# `list_recent_runs.py` censuses one — so the fetch has to reach back far
-# enough to see a run that started before the window and finished inside it.
-# Same value as that script's `CREATION_CUSHION`, and for the same reason.
-CREATION_CUSHION = timedelta(hours=24)
-# `gh workflow list` fetches 50 without one, and says nothing when it truncates.
-# Same value as `list_recent_runs.py`'s, so the spend covers the census's fleet.
-WORKFLOW_LIMIT = 200
 
 REPORT_JQ = r"""
 def sum(f): map(f) | add // 0;
@@ -305,8 +303,7 @@ def _session_logs(
             if _is_session_log(artifact)
         )
         if len(artifacts) < ARTIFACT_PAGE or any(
-            _parse_time(artifact["created_at"]) < created_after
-            for artifact in artifacts
+            parse_time(artifact["created_at"]) < created_after for artifact in artifacts
         ):
             return list(found.values()), True
         page += 1
@@ -358,37 +355,13 @@ def _report(jobs: list[dict[str, Any]], *, skipped: int, since: str) -> dict[str
     return json.loads(result.stdout)
 
 
-def _stamp(value: datetime) -> str:
-    return value.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-def _parse_time(value: str) -> datetime:
-    parsed = datetime.fromisoformat(value)
-    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
-
-
 def main(completed_after: datetime, extra_prefixes: tuple[str, ...] = ()) -> int:
-    since = _stamp(completed_after)
+    since = stamp(completed_after)
     created_after = completed_after - CREATION_CUSHION
     repo = os.environ.get("TARGET_REPO") or _common.repository()
     repo_args = ["-R", repo]
 
-    workflow_rows = _common.gh_json(
-        "workflow", "list", *repo_args, "--limit", str(WORKFLOW_LIMIT), "--json", "name"
-    )
-    if len(workflow_rows) >= WORKFLOW_LIMIT:
-        print(
-            f"WARNING: the repository has at least {WORKFLOW_LIMIT} workflows, the "
-            "fetch limit — a Tend workflow beyond it is missing from the totals "
-            "below entirely.",
-            file=sys.stderr,
-        )
-    prefixes = ["tend-", *extra_prefixes]
-    workflows = _common.unique(
-        row["name"]
-        for row in workflow_rows
-        if any(row["name"].startswith(prefix) for prefix in prefixes)
-    )
+    workflows = tend_workflows(repo_args, extra_prefixes)
 
     runs_by_id: dict[int, dict[str, Any]] = {}
     for workflow in workflows:
@@ -400,7 +373,7 @@ def main(completed_after: datetime, extra_prefixes: tuple[str, ...] = ()) -> int
                 "--workflow",
                 workflow,
                 "--created",
-                f">={_stamp(created_after)}",
+                f">={stamp(created_after)}",
                 "--status",
                 "completed",
                 "--json",
@@ -429,7 +402,7 @@ def main(completed_after: datetime, extra_prefixes: tuple[str, ...] = ()) -> int
             # upload to miss.
             if row.get("conclusion") == "skipped":
                 continue
-            if _parse_time(row["updatedAt"]) >= completed_after:
+            if parse_time(row["updatedAt"]) >= completed_after:
                 runs_by_id[int(row["databaseId"])] = row
 
     logs_by_run: dict[int, list[dict[str, Any]]] = {}
@@ -479,12 +452,12 @@ def main(completed_after: datetime, extra_prefixes: tuple[str, ...] = ()) -> int
                 print(f"{run_id}: unreadable token usage: {error}", file=sys.stderr)
             skipped += 1
             continue
-        stamp = {
+        run_fields = {
             "run_id": run_id,
             "workflow": run["workflowName"],
             "created_at": run["createdAt"],
         }
-        jobs.extend({**record, **stamp} for record in run_jobs)
+        jobs.extend({**record, **run_fields} for record in run_jobs)
 
     output = _report(jobs, skipped=skipped, since=since)
     _common.dump(output["report"])
