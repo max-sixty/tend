@@ -23,7 +23,7 @@ Read the full context before responding. The prompt provides a URL — extract t
 For PRs:
 
 ```bash
-gh pr view <number> --json title,body,comments,reviews,state,statusCheckRollup
+gh pr view <number> --json title,body,assignees,comments,reviews,state,statusCheckRollup
 gh pr diff <number>
 gh pr checks <number>
 ```
@@ -31,7 +31,7 @@ gh pr checks <number>
 For issues:
 
 ```bash
-gh issue view <number> --json title,body,comments,state
+gh issue view <number> --json title,body,assignees,comments,state
 ```
 
 Read the triggering comment, the PR/issue description, the diff (for PRs), and recent comments to understand the full conversation before taking action.
@@ -56,7 +56,7 @@ For a comment anchored to a specific line, read that file and examine the code a
 
 ## Determine what remains
 
-Establish what the request still needs from the current conversation and relevant changes. Replies, closures, and merged PRs help establish whether the work was completed, superseded, or withdrawn. When nothing remains to do or answer, finish silently; otherwise carry the remaining work forward within the requester’s authority and repository scope.
+Establish what the request still needs from the current conversation and relevant changes. Replies, closures, and merged PRs help establish whether the work was completed, superseded, or withdrawn. When nothing remains to do or answer, finish silently; otherwise carry the remaining work forward within the requester’s authority and repository scope. If the thread carries a non-bot assignee, apply **Threads waiting on a person** in `/tend-ci-runner:run-tend`.
 
 ## Whether to respond
 

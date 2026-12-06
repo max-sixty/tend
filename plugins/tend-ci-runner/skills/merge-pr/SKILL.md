@@ -74,9 +74,11 @@ the authenticated bot; an aggregate `mergeStateStatus: BLOCKED` or
 `mergeable_state: blocked` is not an API refusal. GitHub enforces the
 preconditions itself — 409 when the head no longer matches `sha`, 405 when the
 PR is closed or not mergeable. On a refusal, leave the PR open and report the
-response. A 5xx is no verdict: before trying again, re-read the PR per
-**Readiness and ownership**, since a maintainer can comment between attempts.
-Never use auto-merge or omit `sha`: auto-merge stays enabled across
+response; when the refusal requires a maintainer to unblock the configured
+bot's pull request, follow **Threads waiting on a person** in
+`/tend-ci-runner:run-tend`. A 5xx is no verdict: before trying again, re-read
+the PR per **Readiness and ownership**, since a maintainer can comment between
+attempts. Never use auto-merge or omit `sha`: auto-merge stays enabled across
 pushes by anyone with write access, so it can land a head no review read. A
 review whose CI wait is off records the head instead, and tend-land starts a
 landing session that makes this same pinned merge once CI is green
