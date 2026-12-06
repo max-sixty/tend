@@ -84,6 +84,10 @@ Before ending, re-fetch the thread you are handling: a comment that landed meanw
 
 Your closing summary is the session's only durable record of what happened, and it is read later as if it were current. Re-check any state claim in it against the live PR or issue as you write it, and prefer claims about what *you* did over claims about a state you don't control — "pushed the fix as `<sha>`, and its checks went green at that head" stays true, while "the PR is open and awaiting a maintainer" is falsified the moment a sibling session or a maintainer closes it.
 
+### Threads waiting on a person
+
+While an open issue or the configured bot's pull request waits on a person for a decision, access, or external action that only they can take — including a request an earlier session made — keep it assigned to the person it waits on; where the request leaves that open, assign whoever requested the work if they can act on it, or a maintainer otherwise. Once the thread no longer waits on that request, whoever settled it, unassign anyone this bot assigned (the paginated `issues/<n>/timeline` gives the latest `assigned` event's `actor`, so human-made assignments stay). The sweeps that restart stalled issues and unfinished bot PRs pass over threads assigned to someone else. A verified pull request left for a maintainer under `restricted`, or one where GitHub already requested a code owner's review, needs no assignment.
+
 ## Comment Formatting
 
 ### Reader-facing prose
