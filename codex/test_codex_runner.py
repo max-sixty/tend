@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import json
 import subprocess
 import time
@@ -9,6 +10,7 @@ import tomllib
 from pathlib import Path
 
 import pytest
+from tend.runtime.codex import codex_surface
 from tend.runtime.codex import runner as codex_runner
 from tend.runtime.shared import supervise
 
@@ -239,6 +241,36 @@ def test_run_withholds_runner_credentials_and_preserves_message_on_failure(
         f"model_reasoning_effort={json.dumps(effort, ensure_ascii=False)}",
         "Review this",
     ]
+
+
+def test_the_surface_probe_covers_every_option_the_launch_passes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`check-cli` is the only gate on a Codex CLI bump. An option the launch
+    passes that it doesn't probe can be renamed with CI still green."""
+    _, agent_home, _ = _set_sandbox_env(tmp_path, monkeypatch)
+    monkeypatch.setenv("TEND_RUN_DIR", str(agent_home))
+    monkeypatch.setenv("CODEX_PROXY_URL", "http://127.0.0.1:1234")
+    monkeypatch.setenv("MODEL", "gpt-test")
+    monkeypatch.setenv("EFFORT", "high")
+    monkeypatch.setenv("AUTH_MODE", "api-key")
+    monkeypatch.setenv("TEND_INSIDE_SANDBOX", "1")
+    monkeypatch.setenv("TEND_AUTO_MEMORY_DIRECTORY", "/var/tmp/tend-auto-memory")
+    calls: list[tuple[list[str], dict[str, object]]] = []
+    _fake_supervise(monkeypatch, calls, 0)
+
+    codex_runner.run_codex()
+
+    [(launch, _)] = calls
+    options = {arg for arg in launch if arg.startswith("--")}
+    probed = {*codex_surface.REQUIRED_EXEC_FLAGS, *codex_surface.REQUIRED_EXEC_SWITCHES}
+    assert options <= probed
+    keys = {
+        value.split("=", 1)[0]
+        for flag, value in itertools.pairwise(launch)
+        if flag == "--config"
+    }
+    assert keys <= {entry.split("=", 1)[0] for entry in codex_surface.REQUIRED_CONFIG}
 
 
 @pytest.mark.parametrize("memory_enabled", [False, True])

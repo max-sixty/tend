@@ -23,8 +23,35 @@ REQUIRED_EXEC_FLAGS = (
     "--output-last-message",
     "--config",
 )
-REQUIRED_EXEC_SWITCHES = ("--json", "--skip-git-repo-check", "--trust")
+REQUIRED_EXEC_SWITCHES = (
+    "--json",
+    "--skip-git-repo-check",
+    "--trust",
+    "--dangerously-bypass-approvals-and-sandbox",
+)
+# Every `-c` key the agent launch passes, with the value it passes where that
+# value is fixed. The launch doesn't pass `--strict-config`, so a key a CLI bump
+# renames is otherwise dropped without a word.
+REQUIRED_CONFIG = (
+    'model_reasoning_effort="low"',
+    'cli_auth_credentials_store="file"',
+    "agents.max_concurrent_threads_per_session=9223372036854775807",
+    "background_terminal_max_timeout=1000",
+    "features.memories=false",
+    'model_provider="tend-openai"',
+    (
+        "model_providers.tend-openai={ name = 'probe', "
+        "base_url = 'http://127.0.0.1:1/v1', wire_api = 'responses' }"
+    ),
+    'shell_environment_policy.set.NO_PROXY=""',
+    'shell_environment_policy.set.no_proxy=""',
+)
 UNKNOWN_CONFIG_ERROR = "unknown configuration field"
+# Codex prefixes every config load failure with this, unknown fields and wrong
+# types alike. A renamed key does not always read as unknown:
+# `agents` flattens unknown keys into agent roles, so a renamed
+# `agents.max_concurrent_threads_per_session` fails as a type error instead.
+CONFIG_LOAD_ERROR = "Error loading config.toml:"
 
 
 class SurfaceError(RuntimeError):
@@ -132,14 +159,11 @@ def _probe_strict_config(codex: str, env: dict[str, str]) -> None:
             env=env,
             check=False,
         ).stdout
-        if UNKNOWN_CONFIG_ERROR not in unknown:
+        if UNKNOWN_CONFIG_ERROR not in unknown or CONFIG_LOAD_ERROR not in unknown:
             raise SurfaceError(
                 "codex --strict-config no longer rejects unknown -c keys"
             )
-        for key in (
-            'model_reasoning_effort="low"',
-            'cli_auth_credentials_store="file"',
-        ):
+        for key in REQUIRED_CONFIG:
             known = _run(
                 codex,
                 "exec",
@@ -151,7 +175,7 @@ def _probe_strict_config(codex: str, env: dict[str, str]) -> None:
                 env=env,
                 check=False,
             ).stdout
-            if UNKNOWN_CONFIG_ERROR in known:
+            if CONFIG_LOAD_ERROR in known:
                 raise SurfaceError(f"codex no longer accepts the {key} config key")
 
 
