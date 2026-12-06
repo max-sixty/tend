@@ -9,10 +9,14 @@
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "0.3.287",
     "@openai/codex-sdk": "0.160.0",
-    "promptfoo": "0.126.0"
+    "promptfoo": "0.127.0"
   },
   "overrides": {
     "@anthropic-ai/claude-agent-sdk": "$@anthropic-ai/claude-agent-sdk",
-    "@openai/codex-sdk": "$@openai/codex-sdk"
+    "@openai/codex-sdk": "$@openai/codex-sdk",
+    "engine.io-client": {
+      "ws": "^8.23.0"
+    },
+    "cross-spawn": "^7.1.1"
   }
 }
