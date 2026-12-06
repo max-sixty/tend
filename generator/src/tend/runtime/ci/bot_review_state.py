@@ -154,6 +154,11 @@ def review_state(
             else ""
         ),
         "standing_approval_id": (standing_approval["id"] if standing_approval else ""),
+        # Dismissing the newest approval leaves an older undismissed one
+        # deciding the PR, so a dismissal clears every one of them.
+        "approval_ids": [
+            review["id"] for review in mine if review.get("state") == "APPROVED"
+        ],
     }
 
 
@@ -187,12 +192,8 @@ def fetch_review_state(pr: str, *, repo: str | None = None) -> dict[str, Any]:
     )
 
 
-def dismiss_standing_approval(pr: str, message: str) -> None:
-    """Dismiss the bot approval currently deciding *pr*, when one exists."""
-    repo = _common.repository()
-    state = fetch_review_state(pr, repo=repo)
-    review_id = state["standing_approval_id"]
-    if review_id:
+def _dismiss_approvals(pr: str, repo: str, ids: list[int], message: str) -> None:
+    for review_id in ids:
         _common.gh(
             "api",
             f"repos/{repo}/pulls/{pr}/reviews/{review_id}/dismissals",
@@ -201,6 +202,14 @@ def dismiss_standing_approval(pr: str, message: str) -> None:
             "-f",
             f"message={message}",
         )
+
+
+def dismiss_standing_approval(pr: str, message: str) -> None:
+    """Dismiss the bot approval deciding *pr* and any older one behind it."""
+    repo = _common.repository()
+    state = fetch_review_state(pr, repo=repo)
+    if state["standing_approval_id"]:
+        _dismiss_approvals(pr, repo, state["approval_ids"], message)
 
 
 def prepare_approval(pr: str) -> dict[str, Any]:
@@ -221,19 +230,12 @@ def prepare_approval(pr: str) -> dict[str, Any]:
 
 
 def dismiss_stale_approval(pr: str, message: str) -> None:
-    """Dismiss the approval that predates the PR's newest force push, if any."""
+    """Dismiss the bot's approvals when the one deciding *pr* predates its
+    newest force push; the older ones behind it predate it too."""
     repo = _common.repository()
     state = fetch_review_state(pr, repo=repo)
-    review_id = state["stale_approval_id"]
-    if review_id:
-        _common.gh(
-            "api",
-            f"repos/{repo}/pulls/{pr}/reviews/{review_id}/dismissals",
-            "-X",
-            "PUT",
-            "-f",
-            f"message={message}",
-        )
+    if state["stale_approval_id"]:
+        _dismiss_approvals(pr, repo, state["approval_ids"], message)
 
 
 def _review_threads(pr: str, repo: str) -> list[dict[str, Any]]:

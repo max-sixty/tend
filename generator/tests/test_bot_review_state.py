@@ -664,6 +664,30 @@ def test_dismiss_command_clears_only_the_standing_approval(
     assert "/dismissals" not in Path(env["GH_CALLS"]).read_text()
 
 
+def test_dismiss_command_clears_an_older_approval_behind_the_standing_one(
+    env: dict[str, str],
+) -> None:
+    """Approvals on successive heads stack. Dismissing only the newest leaves
+    the older one undismissed, and it becomes the standing approval again."""
+    _write(
+        env,
+        "REVIEWS_JSON",
+        [
+            _review(3, "2026-01-01T00:00:00Z", state="APPROVED", sha=OLD),
+            _review(4, "2026-01-02T00:00:00Z", state="DISMISSED", sha=OLD),
+            _review(5, "2026-01-03T00:00:00Z", state="APPROVED"),
+        ],
+    )
+
+    result = _run_cli(env, "dismiss", "7", "Superseded by findings")
+
+    assert result.returncode == 0, result.stderr
+    calls = Path(env["GH_CALLS"]).read_text()
+    assert "/reviews/3/dismissals -X PUT" in calls
+    assert "/reviews/5/dismissals -X PUT" in calls
+    assert "/reviews/4/dismissals" not in calls
+
+
 def test_dismiss_stale_command_targets_only_the_pre_rewrite_approval(
     env: dict[str, str],
 ) -> None:
@@ -679,6 +703,27 @@ def test_dismiss_stale_command_targets_only_the_pre_rewrite_approval(
     assert result.returncode == 0, result.stderr
     calls = Path(env["GH_CALLS"]).read_text()
     assert "/reviews/3/dismissals -X PUT -f message=Rebased" in calls
+
+
+def test_dismiss_stale_command_clears_every_pre_rewrite_approval(
+    env: dict[str, str],
+) -> None:
+    _write(
+        env,
+        "REVIEWS_JSON",
+        [
+            _review(3, "2026-01-01T00:00:00Z", state="APPROVED", sha=OLD),
+            _review(4, "2026-01-02T00:00:00Z", state="APPROVED"),
+        ],
+    )
+    _rewrite_at(env, "2026-01-03T00:00:00Z")
+
+    result = _run_cli(env, "dismiss-stale", "7", "Rebased")
+
+    assert result.returncode == 0, result.stderr
+    calls = Path(env["GH_CALLS"]).read_text()
+    assert "/reviews/3/dismissals -X PUT" in calls
+    assert "/reviews/4/dismissals -X PUT" in calls
 
 
 def test_an_approval_on_an_older_commit_is_not_an_approval_of_this_one(
