@@ -56,6 +56,12 @@ def correction_report(
 
 
 def main(since: str) -> int:
+    if not since.strip():
+        # An empty anchor reaches here when the caller's `$(cat ...)` read a
+        # missing or empty file. Every filter below would then match everything
+        # or nothing, and the run would report an empty window as evidence.
+        print("the since anchor is empty", file=sys.stderr)
+        return 2
     repo = _common.repository()
     bot = str(_common.gh_json("api", "user").get("login") or "")
     if not bot:

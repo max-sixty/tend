@@ -145,6 +145,16 @@ def test_a_missing_anchor_is_an_error_not_an_empty_window(env: dict[str, str]) -
     assert not Path(env["GH_CALLS"]).exists()
 
 
+def test_an_empty_anchor_is_an_error_not_an_empty_window(env: dict[str, str]) -> None:
+    """`$(cat "$TMPDIR/review-runs-since")` on a missing or empty file passes
+    `""`, which click accepts; the searches then report no corrections."""
+    result = _run(env, "")
+
+    assert result.returncode == 2
+    assert "anchor is empty" in result.stderr
+    assert not Path(env["GH_CALLS"]).exists()
+
+
 def test_an_unresolvable_bot_login_is_an_error(env: dict[str, str]) -> None:
     """`--author ""` applies no author filter and `.user.login != ""` is true
     for everyone, so an empty login reports the bot's own output as maintainer
