@@ -77,6 +77,11 @@ workflows:
   nightly: false
   review-runs: false
   weekly: false
+checks:
+  accepted:
+    bot-permission: "The bot account owns this fixture repository, so it holds admin."
+    tag-protection: "The fixture publishes no tags; it exists only to exercise the generated workflows."
+    immutable-releases: "The fixture publishes no releases."
 EOF
 
   uv tool run tend@latest init
@@ -145,14 +150,12 @@ This runs before the verification steps so they exercise the workflows
 this run just wrote, rather than the ones a release ago that it is about
 to replace.
 
-The fixture is public, so GitHub's default Actions event policy blocks
-`pull_request_target`, and `tend-review` ends in `startup_failure` unless an
-active event policy admits it. Assert `tend check`'s `actions-event-policy`
-verdict from the same clone. If the policy is missing, create the one
-`tend check --fix` would create. The full `--fix` also reconciles checks the
-fixture fails on purpose, such as the bot's admin role, so the recipe creates
-only this policy. A changed path or event set shows up as a failing verdict
-after creation: update the body to match what `check` names.
+After regenerating, run `tend check --fix` from the same clone, so the fixture's settings
+match what a fresh install needs. The fixture is public, so this is what
+creates the Actions event policy that lets `tend-review` start on
+`pull_request_target`. The checks the fixture fails on purpose are listed
+under `checks.accepted` in its `.config/tend.yaml`, so `--fix` leaves them
+alone and exits 0 once everything else passes.
 
 ```bash
 WORK=$(mktemp -d)
@@ -182,31 +185,8 @@ fi
 uv tool run tend@latest init
 [ -z "$(git status --porcelain)" ] \
   || { echo "tend-integration: init not idempotent: $(git status --porcelain)"; exit 1; }
-policy_line() {
-  uv tool run tend@latest check --repo tend-agent/tend-integration 2>&1 \
-    | grep -E '^ *(PASS|FAIL|SKIP|WARN)? *actions-event-policy' || true
-}
-LINE=$(policy_line)
-case $LINE in
-  *PASS*) ;;
-  *"No active Actions event policy permits"*)
-    gh api -H 'X-GitHub-Api-Version: 2026-03-10' \
-      repos/tend-agent/tend-integration/actions/policies \
-      --method POST --input - >/dev/null <<'JSON'
-{
-  "name": "Tend events: .github/workflows/tend-review.yaml",
-  "enforcement": "active",
-  "conditions": { "workflow_path": { "include": [".github/workflows/tend-review.yaml"], "exclude": [] } },
-  "rules": [{ "type": "restrict_action_events",
-              "parameters": { "allowed_events": ["pull_request_target"] } }]
-}
-JSON
-    LINE=$(policy_line) ;;
-esac
-case $LINE in
-  *PASS*) ;;
-  *) echo "tend-integration: actions-event-policy not passing: $LINE"; exit 1 ;;
-esac
+uv tool run tend@latest check --fix --repo tend-agent/tend-integration \
+  || { echo "tend-integration: tend check --fix left failures"; exit 1; }
 cd - >/dev/null
 rm -rf "$WORK"
 ```
