@@ -41,7 +41,7 @@ def probe_boundary(workspace: Path) -> None:
     if probe_url:
         direct = subprocess.run(
             [
-                "/usr/bin/curl",
+                "curl",
                 "--fail",
                 "--silent",
                 "--show-error",
@@ -57,7 +57,7 @@ def probe_boundary(workspace: Path) -> None:
             raise RuntimeError("boundary probe reached host loopback directly")
         result = subprocess.run(
             [
-                "/usr/bin/curl",
+                "curl",
                 "--fail",
                 "--silent",
                 "--show-error",
@@ -93,7 +93,7 @@ def configure_git(login: str, bot_id: str) -> None:
         ("user.name", login),
         ("user.email", f"{bot_id}+{login}@users.noreply.github.com"),
     ):
-        subprocess.run(["/usr/bin/git", "config", "--global", name, value], check=True)
+        subprocess.run(["git", "config", "--global", name, value], check=True)
 
 
 def main() -> int:

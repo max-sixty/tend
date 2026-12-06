@@ -1149,10 +1149,12 @@ def harness_deadline(request: pytest.FixtureRequest, tmp_path: Path) -> HarnessD
     from tend.runtime.shared import supervise
 
     def export(timeout_sec: int) -> str:
-        launched: list[list[str]] = []
+        launched: list[dict[str, str]] = []
 
-        def fake(argv: list[str], **_: object) -> supervise.Supervised:
-            launched.append(argv)
+        def fake(_argv: list[str], **kwargs: object) -> supervise.Supervised:
+            env_arg = kwargs["env"]
+            assert isinstance(env_arg, dict)
+            launched.append(env_arg)
             return supervise.Supervised(0, 0)
 
         run_dir = tmp_path / "harness-run"
@@ -1162,6 +1164,7 @@ def harness_deadline(request: pytest.FixtureRequest, tmp_path: Path) -> HarnessD
         with pytest.MonkeyPatch.context() as monkeypatch:
             monkeypatch.setattr(supervise, "supervise", fake)
             for name, value in {
+                "AGENT_HOME": "/home/tend-sandbox",
                 "TEND_INSIDE_SANDBOX": "1",
                 "TEND_RUN_DIR": str(run_dir),
                 "TEND_TIMEOUT_SEC": str(timeout_sec),
@@ -1187,9 +1190,8 @@ def harness_deadline(request: pytest.FixtureRequest, tmp_path: Path) -> HarnessD
                 run_claude.main()
             else:
                 codex_runner.run_codex()
-        [argv] = launched
-        [deadline] = [arg for arg in argv if arg.startswith("TEND_DEADLINE=")]
-        return deadline.partition("=")[2]
+        [child_env] = launched
+        return child_env["TEND_DEADLINE"]
 
     return export
 

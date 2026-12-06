@@ -26,7 +26,7 @@ mapfile -t AGENT_ENV <"$AGENT_ENV_FILE"
 sudo -u "$SANDBOX" env "${AGENT_ENV[@]}" \
   bash -c '
     set -euo pipefail
-    claude plugin marketplace add "$1"
-    claude plugin install install-tend@tend
-    claude plugin install tend-ci-runner@tend
-  ' _ "$SANDBOX_MKT"
+    "$2" plugin marketplace add "$1"
+    "$2" plugin install install-tend@tend
+    "$2" plugin install tend-ci-runner@tend
+  ' _ "$SANDBOX_MKT" "$AGENT_HOME/.local/bin/claude"

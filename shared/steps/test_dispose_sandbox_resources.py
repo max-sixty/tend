@@ -33,17 +33,17 @@ def test_disposes_only_after_the_sandbox_uid_is_empty(
 
     def run(args: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
         calls.append(args)
-        return result(args, returncode=1 if args[0] == "/usr/bin/pgrep" else 0)
+        return result(args, returncode=1 if args[0] == "pgrep" else 0)
 
     monkeypatch.setattr(dispose.subprocess, "run", run)
     monkeypatch.setattr(dispose.os.path, "lexists", lambda _path: False)
 
     assert dispose.main() == 0
     assert calls == [
-        ["/usr/bin/pgrep", "-u", "tend-sandbox"],
+        ["pgrep", "-u", "tend-sandbox"],
         [
-            "/usr/bin/sudo",
-            "/usr/bin/rm",
+            "sudo",
+            "rm",
             "-rf",
             "--one-file-system",
             "--",
@@ -66,7 +66,7 @@ def test_refuses_to_dispose_while_a_sandbox_process_lives(
     monkeypatch.setattr(dispose.subprocess, "run", run)
 
     assert dispose.main() == 1
-    assert calls == [["/usr/bin/pgrep", "-u", "tend-sandbox"]]
+    assert calls == [["pgrep", "-u", "tend-sandbox"]]
 
 
 def test_disposes_the_runtime_when_the_launch_never_happened(
@@ -86,8 +86,8 @@ def test_disposes_the_runtime_when_the_launch_never_happened(
     assert dispose.main() == 0
     assert calls == [
         [
-            "/usr/bin/sudo",
-            "/usr/bin/rm",
+            "sudo",
+            "rm",
             "-rf",
             "--one-file-system",
             "--",

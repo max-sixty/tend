@@ -96,7 +96,7 @@ setup() {
   # reach the agent through the same environment used by a consumer job.
   action_run=$(yq -er '.runs.steps[] | select(.name == "Set up credential-isolation sandbox") | .run' claude/action.yaml)
   action_run=${action_run//'${{ github.action_path }}'/"$TEND_TEST_ACTION_PATH/claude"}
-  /usr/bin/bash --noprofile --norc -eo pipefail -c "$action_run" \
+  bash --noprofile --norc -eo pipefail -c "$action_run" \
     | tee "$RUNNER_TEMP/setup.log"
   agent_path=$(sed -n 's/^\[setup-sandbox\] sandbox PATH: //p' "$RUNNER_TEMP/setup.log")
   test -n "$agent_path"
@@ -120,14 +120,14 @@ install_agent_uv() {
   for harness in claude codex; do
     action_run=$(yq -er '.runs.steps[] | select(.name == "Install agent uv fallback (sandbox)") | .run' "$harness/action.yaml")
     action_run=${action_run//'${{ github.action_path }}'/"$private_action/$harness"}
-    /usr/bin/bash --noprofile --norc -eo pipefail -c "$action_run"
+    bash --noprofile --norc -eo pipefail -c "$action_run"
   done
   rm -rf "$private_action"
 }
 
 verify() {
   sudo -u "$SANDBOX" test -x "$TEND_AGENT_UV_DIR/uv"
-  grep -q "^PATH=.*:${TEND_AGENT_UV_DIR}$" "$AGENT_ENV_FILE"
+  grep -q "^PATH=.*:${AGENT_HOME}/.local/bin:${TEND_AGENT_UV_DIR}$" "$AGENT_ENV_FILE"
   grep -qx 'TMPDIR=/home/tend-sandbox/tmp' "$AGENT_ENV_FILE"
   grep -qx 'CLAUDE_CONFIG_DIR=/home/tend-sandbox/.claude' "$AGENT_ENV_FILE"
   sudo -u "$SANDBOX" test -w /home/tend-sandbox/tmp
@@ -146,7 +146,7 @@ verify() {
 verify_refusals() {
   local empty_rc
   set_inputs
-  GITHUB_WORKSPACE='' /usr/bin/python3 -E -s proxy/setup_sandbox.py \
+  GITHUB_WORKSPACE='' python3 -E -s proxy/setup_sandbox.py \
     >"$RUNNER_TEMP/empty-workspace.log" 2>&1 && empty_rc=0 || empty_rc=$?
   test "${empty_rc:-0}" -ne 0
   grep -q '::error::GITHUB_WORKSPACE must name' "$RUNNER_TEMP/empty-workspace.log"
@@ -204,7 +204,7 @@ verify_lifecycle() {
     'tool_no_proxy_lower=${tool_no_proxy_lower#\"}; tool_no_proxy_lower=${tool_no_proxy_lower%\"}' \
     "printf 'tend-local-ok\\n' > '$run_dir/tend-local-probe'" \
     "local_log='$run_dir/tend-local-server-log'" \
-    "/usr/bin/python3 -u -m http.server 0 --bind 127.0.0.1 --directory '$run_dir' >\"\$local_log\" 2>&1 &" \
+    "python3 -u -m http.server 0 --bind 127.0.0.1 --directory '$run_dir' >\"\$local_log\" 2>&1 &" \
     'local_pid=$!' \
     'for _ in {1..50}; do grep -q " port [0-9]" "$local_log" && break; sleep 0.1; done' \
     'local_port=$(sed -n "s/.* port \\([0-9][0-9]*\\) .*/\\1/p" "$local_log")' \
@@ -220,7 +220,7 @@ verify_lifecycle() {
     | sudo -u "$SANDBOX" tee "$codex_stub" >/dev/null
   sudo -u "$SANDBOX" chmod +x "$codex_stub"
 
-  /usr/bin/python3 - "$probe_info" <<'PY' &
+  python3 - "$probe_info" <<'PY' &
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import sys
@@ -460,13 +460,13 @@ cleanup() {
   local shared
   shared="/opt/tend-sandbox-test-$GITHUB_RUN_ID/bin"
   if [ -n "${TEND_TEST_ACTION_PATH:-}" ]; then
-    /usr/bin/sudo rm -rf -- "$TEND_TEST_ACTION_PATH"
+    sudo rm -rf -- "$TEND_TEST_ACTION_PATH"
   fi
-  /usr/bin/sudo rm -f "/tmp/tend-runner-owned-$GITHUB_RUN_ID"
-  /usr/bin/sudo rm -rf -- "${TEND_WARM_CACHE:-}" "${TEND_WARM_TREE:-}"
+  sudo rm -f "/tmp/tend-runner-owned-$GITHUB_RUN_ID"
+  sudo rm -rf -- "${TEND_WARM_CACHE:-}" "${TEND_WARM_TREE:-}"
   rm -rf -- "$HOME/.tend-seeded" "$HOME/.cargo-install/tend-probe"
-  /usr/bin/sudo rm -f /usr/local/bin/tend-probe "$shared/tend-shared" "$shared/uv"
-  /usr/bin/sudo rmdir "$shared" "${shared%/bin}" 2>/dev/null || true
+  sudo rm -f /usr/local/bin/tend-probe "$shared/tend-shared" "$shared/uv"
+  sudo rmdir "$shared" "${shared%/bin}" 2>/dev/null || true
 }
 
 case "${1:-}" in

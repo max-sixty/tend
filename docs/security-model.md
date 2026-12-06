@@ -559,7 +559,7 @@ Tend's release. Consumer `setup:` runs with runner authority before isolation
 and selects the job's tools through PATH. (`claude` is Node and ignores the
 system trust store, so it trusts the proxy CA via `NODE_EXTRA_CA_CERTS`.) The
 job's PATH crosses entry for entry, with the Tend runtime's `commands`
-directory and the sandbox home's `.local/bin` prepended and a pinned `uv`
+directory prepended and the sandbox home's `.local/bin` and pinned `uv`
 fallback appended.
 
 **Session-log upload.** The token-usage step uploads the agent's session JSONL

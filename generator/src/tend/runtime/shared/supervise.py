@@ -12,6 +12,7 @@ import os
 import signal
 import subprocess
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -41,6 +42,7 @@ def supervise(
     timeout_sec: int,
     stdout: Path | None = None,
     stderr: Path | None = None,
+    env: Mapping[str, str] | None = None,
 ) -> Supervised:
     """Run *argv* under the bound, its streams to *stdout*/*stderr* if given.
 
@@ -78,6 +80,7 @@ def supervise(
                 stdin=subprocess.DEVNULL,
                 stdout=out,
                 stderr=err,
+                env=env,
                 start_new_session=True,
             )
             try:

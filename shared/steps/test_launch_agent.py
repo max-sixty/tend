@@ -115,7 +115,7 @@ def fake_launch(
         launched.calls.append(args)
         if failing is not None and failing in args:
             raise subprocess.CalledProcessError(32, args)
-        if args[:2] == ["/usr/bin/pgrep", "-u"]:
+        if args[:2] == ["pgrep", "-u"]:
             return subprocess.CompletedProcess(args, 1 if reaped else 0)
         if f"--unit={launch.UNIT}" in args:
             env_file = Path(launched.setting("EnvironmentFile")[0])
@@ -249,12 +249,12 @@ def test_the_unit_binds_the_view_over_the_home_and_hides_the_runner(
     # The view and the bridge come down after the unit, and after the reap.
     commands = [" ".join(call) for call in launched.calls]
     unit_at = commands.index(" ".join(launched.unit))
-    reap_at = next(i for i, c in enumerate(commands) if "/usr/bin/pkill" in c)
+    reap_at = next(i for i, c in enumerate(commands) if "pkill" in c)
     assert unit_at < reap_at
     bridge = f"{launch.BRIDGE}.socket {launch.BRIDGE}.service"
     assert commands[reap_at + 2 :] == [
-        f"/usr/bin/sudo /usr/bin/systemctl stop {bridge}",
-        f"/usr/bin/sudo /usr/bin/umount {view}",
+        f"sudo systemctl stop {bridge}",
+        f"sudo umount {view}",
     ]
 
 
@@ -273,9 +273,9 @@ def test_a_failed_launch_still_reaps_and_unwinds_only_what_it_built(
 
     assert output.read_text().startswith("sandbox_reaped=true\n")
     assert not any(f"--unit={launch.UNIT}" in call for call in launched.calls)
-    assert not any("/usr/bin/systemctl" in call for call in launched.calls)
+    assert not any("systemctl" in call for call in launched.calls)
     assert launched.calls[-1][-2:] == [
-        "/usr/bin/umount",
+        "umount",
         str(tmp_path / "runtime/view/merged"),
     ]
     assert not (tmp_path / "runtime/private/tend-launch-env").exists()
@@ -289,8 +289,8 @@ def test_a_failed_overlay_mount_leaves_no_bind_of_the_home(
 
     assert launch.main() == 1
 
-    unmounts = [call[1:] for call in launched.calls if "/usr/bin/umount" in call]
-    assert unmounts == [["/usr/bin/umount", "-l", str(tmp_path / "runtime/view/lower")]]
+    unmounts = [call[1:] for call in launched.calls if "umount" in call]
+    assert unmounts == [["umount", "-l", str(tmp_path / "runtime/view/lower")]]
 
 
 def test_agent_step_summary_symlink_is_not_followed(
@@ -320,7 +320,7 @@ def test_reap_waits_for_the_kill_to_take_effect(
 
     def run(args: list[str], **_kwargs: Any) -> subprocess.CompletedProcess[str]:
         calls.append(args)
-        if args[:2] == ["/usr/bin/pgrep", "-u"]:
+        if args[:2] == ["pgrep", "-u"]:
             return subprocess.CompletedProcess(args, next(statuses))
         return subprocess.CompletedProcess(args, 0)
 
@@ -328,7 +328,7 @@ def test_reap_waits_for_the_kill_to_take_effect(
     monkeypatch.setattr(time, "sleep", lambda _seconds: None)
 
     assert launch.reap("tend-sandbox") is True
-    assert sum(call[:2] == ["/usr/bin/pgrep", "-u"] for call in calls) == 3
+    assert sum(call[:2] == ["pgrep", "-u"] for call in calls) == 3
 
 
 def test_reap_gives_up_at_its_deadline(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -343,7 +343,7 @@ def test_reap_gives_up_at_its_deadline(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(launch, "REAP_DEADLINE_SEC", 0.0)
 
     assert launch.reap("tend-sandbox") is False
-    assert sum(call[:2] == ["/usr/bin/pgrep", "-u"] for call in calls) == 1
+    assert sum(call[:2] == ["pgrep", "-u"] for call in calls) == 1
 
 
 def test_no_agent_owned_result_is_read_until_the_uid_is_quiescent(

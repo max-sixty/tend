@@ -62,7 +62,6 @@ REAP_POLL_SEC = 0.1
 UNIT = "tend-agent"
 BRIDGE = "tend-proxy"
 ID_CEILING = 65536
-MOUNT = "/usr/bin/mount"
 #: What systemd accepts as a name in an ``EnvironmentFile=``; it drops the rest
 #: without a word.
 ENVIRONMENT_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
@@ -76,7 +75,7 @@ def required(name: str) -> str:
 
 
 def sudo(*argv: str) -> None:
-    subprocess.run(["/usr/bin/sudo", *argv], stdin=subprocess.DEVNULL, check=True)
+    subprocess.run(["sudo", *argv], stdin=subprocess.DEVNULL, check=True)
 
 
 def reap(sandbox: str) -> bool:
@@ -90,14 +89,14 @@ def reap(sandbox: str) -> bool:
     deadline = time.monotonic() + REAP_DEADLINE_SEC
     while True:
         subprocess.run(
-            ["/usr/bin/sudo", "/usr/bin/pkill", "-KILL", "-u", sandbox],
+            ["sudo", "pkill", "-KILL", "-u", sandbox],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             check=False,
         )
         status = subprocess.run(
-            ["/usr/bin/pgrep", "-u", sandbox],
+            ["pgrep", "-u", sandbox],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             check=False,
@@ -195,18 +194,20 @@ def mount_view(home: Path, stage: Path, sandbox: pwd.struct_passwd) -> Path:
     # The merged root takes the upper directory's owner and mode, so it has to
     # match the home as the idmap presents it.
     upper.chmod(home_stat.st_mode & 0o7777)
-    sudo("/usr/bin/chown", f"{sandbox.pw_uid}:{sandbox.pw_gid}", str(upper))
+    sudo("chown", f"{sandbox.pw_uid}:{sandbox.pw_gid}", str(upper))
     idmap = swap_map(runner, sandbox)
     with contextlib.ExitStack() as unwind:
-        sudo(MOUNT, "--bind", "-o", f"ro,X-mount.idmap={idmap}", str(home), str(lower))
+        sudo(
+            "mount", "--bind", "-o", f"ro,X-mount.idmap={idmap}", str(home), str(lower)
+        )
         # Detached whether or not the overlay mounts: the overlay holds its own
         # reference, and a failed one would otherwise leave this bind of the
         # home in the host's mount table for dispose's `rm` to walk.
-        unwind.callback(sudo, "/usr/bin/umount", "-l", str(lower))
+        unwind.callback(sudo, "umount", "-l", str(lower))
         # redirect_dir: renaming a directory that lives on the lower layer
         # (cargo does, in its registry) is EXDEV without it.
         options = f"lowerdir={lower},upperdir={upper},workdir={work},redirect_dir=on"
-        sudo(MOUNT, "-t", "overlay", "overlay", "-o", options, str(merged))
+        sudo("mount", "-t", "overlay", "overlay", "-o", options, str(merged))
     return merged
 
 
@@ -218,7 +219,7 @@ def start_bridge(port: str) -> None:
     connection to the credential proxy on the host's loopback.
     """
     sudo(
-        "/usr/bin/systemd-run",
+        "systemd-run",
         f"--unit={BRIDGE}",
         "--quiet",
         # As for the agent's unit: a failed transient unit otherwise stays
@@ -312,10 +313,10 @@ def launch(
     Each piece registers its own teardown on ``teardown`` once it exists.
     """
     view = mount_view(home, runtime_root / "view", pwd.getpwnam(sandbox))
-    teardown.callback(sudo, "/usr/bin/umount", str(view))
+    teardown.callback(sudo, "umount", str(view))
     start_bridge(required("TEND_PROXY_PORT"))
     teardown.callback(
-        sudo, "/usr/bin/systemctl", "stop", f"{BRIDGE}.socket", f"{BRIDGE}.service"
+        sudo, "systemctl", "stop", f"{BRIDGE}.socket", f"{BRIDGE}.service"
     )
     memory = os.environ.get("TEND_AUTO_MEMORY_DIRECTORY")
     properties = unit_properties(
@@ -328,8 +329,8 @@ def launch(
         env_file=env_file,
     )
     argv = [
-        "/usr/bin/sudo",
-        "/usr/bin/systemd-run",
+        "sudo",
+        "systemd-run",
         f"--unit={UNIT}",
         "--wait",
         "--pipe",

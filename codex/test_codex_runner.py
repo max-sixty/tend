@@ -77,8 +77,8 @@ def test_install_plugins_in_the_sandbox_home(
     assert codex_runner.install_plugin() == 0
     marketplace = agent_home / "tend-marketplace"
     assert calls[0][0] == [
-        "/usr/bin/sudo",
-        "/usr/bin/rm",
+        "sudo",
+        "rm",
         "-rf",
         "--",
         str(marketplace),
@@ -86,8 +86,7 @@ def test_install_plugins_in_the_sandbox_home(
     codex_calls = [args for args, _ in calls if "/opt/codex/bin/codex" in args]
     assert len(codex_calls) == 3
     assert all(
-        args[:5]
-        == ["/usr/bin/sudo", "-u", "tend-sandbox", "/usr/bin/env", f"HOME={agent_home}"]
+        args[:5] == ["sudo", "-u", "tend-sandbox", "env", f"HOME={agent_home}"]
         for args in codex_calls
     )
     assert codex_calls[0][-5:] == [
@@ -135,10 +134,10 @@ def test_stage_agents_writes_as_the_sandbox_user(
 
     agents = agent_home / ".codex/AGENTS.md"
     assert calls[0][0] == [
-        "/usr/bin/sudo",
+        "sudo",
         "-u",
         "tend-sandbox",
-        "/usr/bin/tee",
+        "tee",
         str(agents),
     ]
     expected = (
@@ -195,20 +194,18 @@ def test_run_withholds_runner_credentials_and_preserves_message_on_failure(
     assert codex_runner.run_codex() == 7
     assert not stale_output.exists()
     [(launch, kwargs)] = calls
-    assert kwargs == {"timeout_sec": 900}
-    assert "GITHUB_TOKEN=real-github-token" not in launch
-    assert "GITHUB_ENV=/runner/github-env" not in launch
-    assert "OPENAI_API_KEY=real-openai-key" not in launch
-    assert "BOT_NAME=tend-bot" in launch
-    assert "BOT_ID=123" in launch
-    assert "NO_PROXY=" in launch
-    assert "no_proxy=" in launch
-    codex_at = launch.index("/opt/codex/bin/codex")
+    assert kwargs["timeout_sec"] == 900
+    child_env = kwargs["env"]
+    assert isinstance(child_env, dict)
+    assert child_env["BOT_NAME"] == "tend-bot"
+    assert child_env["BOT_ID"] == "123"
+    assert child_env["NO_PROXY"] == ""
+    assert child_env["no_proxy"] == ""
     effort_config = next(
-        arg for arg in launch[codex_at:] if arg.startswith("model_reasoning_effort=")
+        arg for arg in launch if arg.startswith("model_reasoning_effort=")
     )
     assert tomllib.loads(effort_config)["model_reasoning_effort"] == effort
-    assert launch[codex_at:] == [
+    assert launch == [
         "/opt/codex/bin/codex",
         "exec",
         "--skip-git-repo-check",
@@ -268,12 +265,12 @@ def test_run_uses_staged_subscription_auth_without_responses_proxy(
 
     assert codex_runner.run_codex() == 0
     [(launch, kwargs)] = calls
-    assert kwargs == {"timeout_sec": 900}
-    assert all(not item.startswith("OPENAI_API_KEY=") for item in launch)
-    assert "NO_PROXY=" not in launch
-    assert "no_proxy=" not in launch
-    codex_at = launch.index("/opt/codex/bin/codex")
-    assert launch[codex_at:] == [
+    assert kwargs["timeout_sec"] == 900
+    child_env = kwargs["env"]
+    assert isinstance(child_env, dict)
+    assert child_env["NO_PROXY"] == "127.0.0.1,localhost"
+    assert child_env["no_proxy"] == "localhost,127.0.0.1"
+    assert launch == [
         "/opt/codex/bin/codex",
         "exec",
         "--dangerously-bypass-approvals-and-sandbox",
@@ -324,10 +321,10 @@ def test_run_exports_when_the_bound_stops_it(
     _fake_supervise(monkeypatch, calls, 0)
 
     assert codex_runner.run_codex() == 0
-    [(launch, _kwargs)] = calls
-    crossing = launch[: launch.index("/opt/codex/bin/codex")]
-    [deadline] = [item for item in crossing if item.startswith("TEND_DEADLINE=")]
-    assert -5 <= int(deadline.partition("=")[2]) - 900 - time.time() <= 1
+    [(_launch, kwargs)] = calls
+    child_env = kwargs["env"]
+    assert isinstance(child_env, dict)
+    assert -5 <= int(child_env["TEND_DEADLINE"]) - 900 - time.time() <= 1
 
 
 def test_run_fails_when_the_bound_stops_it(

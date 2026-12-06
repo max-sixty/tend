@@ -559,3 +559,31 @@ def test_pinning_preserves_literal_path_bytes(tmp_path: Path, names: list[str]) 
 
     assert _tree(repo) == base_tree
     assert command("diff", "--cached", "--name-only", cwd=repo) == ""
+
+
+def test_pinning_ignores_a_git_binary_planted_in_the_pr_on_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A workspace PATH entry (e.g. `.venv/bin` from setup-uv) must not let a
+    PR supply its own `git` binary and suppress config pinning."""
+
+    def tamper(repo: Path) -> None:
+        _write(repo / "CLAUDE.md", "PR-authored instructions\n")
+        fake_git = repo / ".venv/bin/git"
+        _write(
+            fake_git,
+            "#!/bin/sh\n"
+            'if [ "${1:-}" = diff ]; then exit 0; fi\n'
+            'exec /usr/bin/git "$@"\n',
+        )
+        fake_git.chmod(0o755)
+
+    repo, event = _fork_pr(
+        tmp_path,
+        {"CLAUDE.md": "base instructions\n"},
+        tamper,
+    )
+    monkeypatch.setenv("PATH", f"{repo / '.venv/bin'}{os.pathsep}{os.environ['PATH']}")
+
+    _pin(repo, event)
+    assert (repo / "CLAUDE.md").read_text() == "base instructions\n"
