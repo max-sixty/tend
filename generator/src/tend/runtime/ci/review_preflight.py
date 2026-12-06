@@ -62,6 +62,19 @@ def _event_forces_review() -> bool:
     return isinstance(event, dict) and event.get("action") == "ready_for_review"
 
 
+def _ready_replaces(at_head: object) -> bool:
+    """Whether this event's review may replace the bot review at the head.
+
+    Becoming ready asks for the full review a draft-mode pass stood in for; any
+    other review at the head still stands.
+    """
+    return (
+        _event_forces_review()
+        and isinstance(at_head, dict)
+        and at_head.get("draft_mode") is True
+    )
+
+
 def _write_delta(reviewed: str, current_head: str, base_sha: str) -> tuple[int, str]:
     commands = (
         (
@@ -140,7 +153,8 @@ def start(pr: str) -> int:
     # `at_head`, not `last_review_sha == head_sha`: a force push re-points an
     # earlier review's `.commit_id` at the rewritten head, so the raw comparison
     # reports a commit as reviewed that nothing read.
-    already_reviewed = review_state.get("at_head") is not None and not force_full_review
+    at_head = review_state.get("at_head")
+    already_reviewed = at_head is not None and not _ready_replaces(at_head)
     incremental_path: str | None = None
     if (
         last_review_sha
@@ -267,11 +281,7 @@ def post(
         already = (
             "" if editable else f"cannot edit requested orphan review {edit_review}"
         )
-    elif at_head is None or (
-        _event_forces_review()
-        and isinstance(at_head, dict)
-        and at_head.get("draft_mode") is True
-    ):
+    elif at_head is None or _ready_replaces(at_head):
         already = ""
     else:
         already = f"already carries a {at_head['state']} review {at_head['id']}"

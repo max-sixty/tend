@@ -491,6 +491,22 @@ def test_edit_review_rejects_missing_or_different_orphan(
     assert not marker.exists()
 
 
+def test_ready_for_review_keeps_a_full_review_standing_at_the_head(
+    pr: Fixture, tmp_path: Path
+) -> None:
+    """A PR toggled back to ready with no push keeps its full review: `post`
+    refuses to replace it, so `start` must not send the session to write one."""
+    pr.reviews(_review(pr.reviewed, "A landing concern."))
+
+    result = pr.start(
+        GITHUB_EVENT_PATH=_event(tmp_path / "event.json", "ready_for_review")
+    )
+    context = json.loads(result.stdout)
+
+    assert context["already_reviewed"] is True
+    assert context["incremental_path"] is None
+
+
 def test_ready_for_review_does_not_override_edit_review_identity(
     pr: Fixture, tmp_path: Path
 ) -> None:
