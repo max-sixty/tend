@@ -26,7 +26,7 @@ still unfinished.
 
 ```bash
 BOT_LOGIN=$(gh api user --jq .login)
-gh pr view <number> --json author,state,isDraft,headRefOid,headRefName,headRepository,baseRefName,commits,body,comments,reviews,statusCheckRollup
+gh pr view <number> --json author,state,isDraft,assignees,headRefOid,headRefName,headRepository,baseRefName,commits,body,comments,reviews,statusCheckRollup
 tend runtime active-subject-runs \
   "https://api.github.com/repos/$GITHUB_REPOSITORY/pulls/<number>"
 ```

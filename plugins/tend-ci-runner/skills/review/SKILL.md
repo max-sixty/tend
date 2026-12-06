@@ -222,7 +222,7 @@ Build the review payload — inline comments, `commit_id`, the preflight-wrapped
 
 ### 7. Resolve handled findings
 
-After submitting the review, resolve each unresolved bot thread whose finding the new changes answer. The author chooses how, so read the new code for whether the problem is still there and still matters, not for a particular edit. When in doubt, leave the thread open for a human reviewer.
+After submitting the review, resolve each unresolved bot thread whose finding the new changes answer. The author chooses how, so read the new code for whether the problem is still there and still matters, not for a particular edit. When in doubt, leave the thread open for a human reviewer. On the configured bot's PR, when the new changes settle an earlier hold, check `assignees` and apply **Threads waiting on a person** in `/tend-ci-runner:run-tend`.
 
 **Self-authored PRs are especially risky.** When the bot is both author and reviewer, there is a bias toward accepting the code's own claims. Treat self-authored thread resolution with extra skepticism — read the code and verify the claim independently rather than trusting the doc comment or commit message.
 
