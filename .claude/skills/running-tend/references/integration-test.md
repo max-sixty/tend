@@ -77,6 +77,11 @@ workflows:
   nightly: false
   review-runs: false
   weekly: false
+checks:
+  accepted:
+    bot-permission: "The bot account owns this fixture repository, so it holds admin."
+    tag-protection: "The fixture publishes no tags; it exists only to exercise the generated workflows."
+    immutable-releases: "The fixture publishes no releases."
 EOF
 
   uv tool run tend@latest init
@@ -146,6 +151,13 @@ This runs before the verification steps so they exercise the workflows
 this run just wrote, rather than the ones a release ago that it is about
 to replace.
 
+After regenerating, run `tend check --fix` from the same clone, so the fixture's settings
+match what a fresh install needs. The fixture is public, so this is what
+creates the Actions event policy that lets `tend-review` start on
+`pull_request_target`. The checks the fixture fails on purpose are listed
+under `checks.accepted` in its `.config/tend.yaml`, so `--fix` leaves them
+alone and exits 0 once everything else passes.
+
 ```bash
 WORK=$(mktemp -d)
 gh repo clone tend-agent/tend-integration "$WORK"
@@ -174,6 +186,8 @@ fi
 uv tool run tend@latest init
 [ -z "$(git status --porcelain)" ] \
   || { echo "tend-integration: init not idempotent: $(git status --porcelain)"; exit 1; }
+uv tool run tend@latest check --fix --repo tend-agent/tend-integration \
+  || { echo "tend-integration: tend check --fix left failures"; exit 1; }
 cd - >/dev/null
 rm -rf "$WORK"
 ```
