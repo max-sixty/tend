@@ -37,7 +37,9 @@ elif args == ["plugin", "add", "--json", "tend-ci-runner@tend"]:
     print(json.dumps({"installedPath": os.environ["FAKE_PLUGIN_ROOT"]}, indent=2))
 elif args[:3] == ["exec", "--strict-config", "-c"]:
     if "ZZZ" in args[3]:
-        print("unknown configuration field")
+        print("Error loading config.toml: unknown configuration field `x` in -c/--config override")
+    elif args[3] == os.environ.get("FAKE_REJECTED_CONFIG"):
+        print("Error loading config.toml: invalid type: integer `1`, expected struct AgentRoleToml")
     else:
         print("Not inside a trusted directory")
     sys.exit(1)
@@ -65,4 +67,14 @@ def test_verify_rejects_a_cli_that_rewrites_consumer_auth(
     monkeypatch.setenv("FAKE_REWRITE_AUTH", "1")
 
     with pytest.raises(codex_surface.SurfaceError, match="rewrote access-only"):
+        codex_surface.verify(tmp_path, str(fake_codex))
+
+
+def test_verify_rejects_a_required_key_that_fails_to_load_without_reading_as_unknown(
+    tmp_path: Path, fake_codex: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    key = next(k for k in codex_surface.REQUIRED_CONFIG if k.startswith("agents."))
+    monkeypatch.setenv("FAKE_REJECTED_CONFIG", key)
+
+    with pytest.raises(codex_surface.SurfaceError, match="no longer accepts"):
         codex_surface.verify(tmp_path, str(fake_codex))
