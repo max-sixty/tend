@@ -6,6 +6,28 @@ published verbatim as that version's GitHub Release notes
 0.1.1 predate this changelog; see the compare views at
 https://github.com/max-sixty/tend/compare for their history.
 
+## 0.3.30
+
+### Improved
+
+- Bundled waiting-on-a-person assignment lives in one `run-tend` section (**Threads waiting on a person**) and covers the configured bot's pull requests as well as open issues. Sessions keep a thread assigned to the person it waits on, unassign only bot-made assignments once resolved (verified via the paginated issue timeline), skip verified `restricted` and code-owner-requested PRs, and pass over human-assigned bot PRs in the nightly unfinished-PR sweep. ([#1804](https://github.com/max-sixty/tend/pull/1804))
+- Claude Code 2.1.337 and uv 0.13.13. The credential proxy's locked dependencies move to pyOpenSSL 26.5.1 (carrying 26.5.0's per-connection callback-exception fix) and wcwidth 0.9.6. ([#1795](https://github.com/max-sixty/tend/pull/1795), [#1796](https://github.com/max-sixty/tend/pull/1796), [#1797](https://github.com/max-sixty/tend/pull/1797))
+
+### Fixed
+
+- `tend runtime bot-review-state dismiss` and `dismiss-stale` dismiss every undismissed bot `APPROVED` review on the PR rather than only the newest one, preventing older stacked approvals from standing after a dismissal. ([#1803](https://github.com/max-sixty/tend/pull/1803))
+- `tend runtime review-preflight start` shares `post`'s rule on `ready_for_review`, keeping an existing full review at the head standing and re-reviewing only draft-mode reviews. ([#1791](https://github.com/max-sixty/tend/pull/1791))
+- `tend runtime review-runs-corrections` exits 2 when its `since` argument is empty instead of reporting an empty window. ([#1792](https://github.com/max-sixty/tend/pull/1792))
+- The `notifications` issue-dedup recipe and the integration test's baseline and ruleset lookups fail on `gh` errors instead of treating empty output as none found. ([#1798](https://github.com/max-sixty/tend/pull/1798))
+- The Codex runner unlinks `codex-final-message.md` directly in Python instead of calling `/usr/bin/rm`. ([#1787](https://github.com/max-sixty/tend/pull/1787))
+
+### Internal
+
+- Sandbox and lifecycle helpers drop redundant `/usr/bin/` and `/usr/sbin/` prefixes, replace `/usr/bin/env` wrappers with `env=`, and append `$AGENT_HOME/.local/bin` to the back of the sandbox `PATH`. ([#1788](https://github.com/max-sixty/tend/pull/1788))
+- `tend runtime list-recent-runs` and `token-report` share workflow selection via `tend_workflows()`; positional prefixes passed to `list-recent-runs` now add to `tend-*` rather than replacing it. ([#1794](https://github.com/max-sixty/tend/pull/1794))
+- `tend runtime codex check-cli` probes every CLI flag and `-c` config key `run_codex` passes, and the weekly integration test runs `tend check --fix` so its fixture creates the Actions event policy `tend-review` needs. ([#1790](https://github.com/max-sixty/tend/pull/1790), [#1802](https://github.com/max-sixty/tend/pull/1802))
+- Evals move to promptfoo 0.127.0 with security overrides for `cross-spawn` and `ws`, and development and deployment tooling is updated. ([#1789](https://github.com/max-sixty/tend/pull/1789), [#1784](https://github.com/max-sixty/tend/pull/1784), [#1786](https://github.com/max-sixty/tend/pull/1786), [#1799](https://github.com/max-sixty/tend/pull/1799))
+
 ## 0.3.29
 
 ### Improved
