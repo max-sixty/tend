@@ -90,7 +90,8 @@ EOF
 fi
 
 RULESET_ID=$(gh api repos/tend-agent/tend-integration/rulesets \
-  --jq '.[] | select(.name == "Merge access") | .id')
+  --jq '.[] | select(.name == "Merge access") | .id') \
+  || { echo "tend-integration: ruleset lookup failed; not creating one"; exit 1; }
 if [ -z "$RULESET_ID" ]; then
   RULESET_ID=$(gh api repos/tend-agent/tend-integration/rulesets \
     --method POST --input - --jq .id <<'EOF'
@@ -214,7 +215,8 @@ TS=$(date -u +%Y%m%d-%H%M%S)
 # week's run is never mistaken for this one.
 PREV_RUN=$(gh run list --repo tend-agent/tend-integration \
   --workflow tend-triage --limit 1 \
-  --json databaseId --jq '.[0].databaseId // empty')
+  --json databaseId --jq '.[0].databaseId // empty') \
+  || { echo "tend-triage: baseline run lookup failed"; exit 1; }
 ISSUE_URL=$(gh issue create --repo tend-agent/tend-integration \
   --title "integration-test triage $TS" \
   --body "Automated weekly integration test. The bot's reply confirms tend-triage is working; the reset step will close this.")
@@ -281,7 +283,8 @@ git push -u origin "$BRANCH"
 # week's run is never mistaken for this one.
 PREV_RUN=$(gh run list --repo tend-agent/tend-integration \
   --workflow tend-review --limit 1 \
-  --json databaseId --jq '.[0].databaseId // empty')
+  --json databaseId --jq '.[0].databaseId // empty') \
+  || { echo "tend-review: baseline run lookup failed"; exit 1; }
 PR_URL=$(gh pr create --repo tend-agent/tend-integration \
   --title "integration-test review $TS" \
   --body "Automated weekly integration test. The bot's review confirms tend-review is working; the reset step will close this." \

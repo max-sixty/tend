@@ -74,16 +74,18 @@ It counts a run that has not started yet. `queued` is a status of its own in the
 Issue deduplication includes bot-authored PRs that cross-reference the issue. A PR with `Refs #N` may be the bot's response even when it posted no issue comment. Pad the notification time by 60 seconds because GitHub's notification index can trail the event that produced it:
 
 ```bash
-BOT_LOGIN=$(gh api user --jq .login)
+BOT_LOGIN=$(gh api user --jq .login) \
+  || { echo "dedup lookup failed; not responding" >&2; exit 1; }
 DEDUP_CUTOFF=$(date -u -d "$NOTIF_UPDATED_AT -60 seconds" +%Y-%m-%dT%H:%M:%SZ)
-gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/timeline?per_page=100" \
-  --paginate --slurp \
-  | jq --arg bot "$BOT_LOGIN" --arg cutoff "$DEDUP_CUTOFF" \
-      '[add // [] | .[]
-        | select(.event == "cross-referenced"
-          and .source.issue.pull_request
-          and .source.issue.user.login == $bot
-          and .created_at > $cutoff)] | length'
+TIMELINE=$(gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/timeline?per_page=100" \
+  --paginate --slurp) \
+  || { echo "dedup lookup failed; not responding" >&2; exit 1; }
+jq --arg bot "$BOT_LOGIN" --arg cutoff "$DEDUP_CUTOFF" \
+  '[add // [] | .[]
+    | select(.event == "cross-referenced"
+      and .source.issue.pull_request
+      and .source.issue.user.login == $bot
+      and .created_at > $cutoff)] | length' <<<"$TIMELINE"
 ```
 
 ## 4. Acknowledge each resolved thread
