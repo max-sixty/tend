@@ -52,12 +52,12 @@ default. `uvx tend@latest init` doesn't rewrite them either, so their
 ### Usage analysis
 
 Pass extra prefixes when running token reports or listing runs so these
-workflows are included. Run these repo-owned helpers from the Tend checkout
+workflows are included; both commands add them to `tend-*`. Run these repo-owned helpers from the Tend checkout
 with `uv run --package tend --no-dev`, so they follow this overlay's revision:
 
 ```bash
 uv run --package tend --no-dev tend runtime token-report --hours "${HOURS:-24}" "review-"
-TARGET_REPO=max-sixty/tend uv run --package tend --no-dev tend runtime list-recent-runs review-reviewers "tend-" "review-"
+TARGET_REPO=max-sixty/tend uv run --package tend --no-dev tend runtime list-recent-runs review-reviewers "review-"
 ```
 
 `--hours` is for an ad-hoc look; `review-runs` passes `--since` with its own
