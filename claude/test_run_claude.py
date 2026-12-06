@@ -393,7 +393,11 @@ class Launch:
     stderr_log: Path
 
     def command(self, program: str) -> Recorded:
-        hits = [call for call in self.calls if program in call.argv]
+        hits = [
+            call
+            for call in self.calls
+            if call.argv and Path(call.argv[0]).name == program
+        ]
         assert len(hits) == 1, f"expected one {program} call, got {hits}"
         return hits[0]
 
@@ -437,6 +441,7 @@ def launch(
         monkeypatch.setenv("CI", "true")
         monkeypatch.setenv("TEND_INSIDE_SANDBOX", "1")
         env = {
+            "AGENT_HOME": "/home/tend-sandbox",
             "TEND_RUN_DIR": str(runner_temp),
             "GITHUB_WORKSPACE": str(workspace),
             "TEND_MODEL": "opus",
@@ -505,8 +510,8 @@ def test_launch_steers_the_agent_entirely_through_argv(launch: Launcher) -> None
     """
     argv = launch(stream=_ev_result()).command("claude").argv
 
-    assert argv[argv.index("claude") :] == [
-        "claude",
+    assert argv == [
+        "/home/tend-sandbox/.local/bin/claude",
         "-p",
         "--model",
         "opus",
@@ -534,8 +539,8 @@ def test_launch_passes_extra_args_before_tend_managed_args(launch: Launcher) -> 
         .argv
     )
 
-    assert argv[argv.index("claude") : argv.index("--permission-mode")] == [
-        "claude",
+    assert argv[: argv.index("--permission-mode")] == [
+        "/home/tend-sandbox/.local/bin/claude",
         "-p",
         "--max-turns",
         "40",
@@ -556,10 +561,10 @@ def test_launch_adds_the_restored_auto_memory_settings(
         stream=_ev_result(),
         TEND_AUTO_MEMORY_SETTINGS=settings_file,
     )
-    argv = result.command("claude").argv
+    call = result.command("claude")
 
-    assert argv[-3:] == ["--settings", settings_file, "review the PR"]
-    assert argv[1:3] == ["-u", "CLAUDE_CODE_DISABLE_AUTO_MEMORY"]
+    assert call.argv[-3:] == ["--settings", settings_file, "review the PR"]
+    assert "CLAUDE_CODE_DISABLE_AUTO_MEMORY" not in call.kwargs["env"]
 
 
 def test_launch_only_adds_harness_names_inside_the_sandbox(
@@ -571,24 +576,21 @@ def test_launch_only_adds_harness_names_inside_the_sandbox(
     # The fixture has to overwrite it, or the crossing below carries that run's
     # flags into a launch the test never configured for them.
     monkeypatch.setenv("TEND_AUTO_MEMORY_SETTINGS", "/host-run/.tend-settings.json")
+    monkeypatch.setenv("CONSUMER_TOOL_VAR", "kept")
     result = launch(stream=_ev_result())
-    argv = result.command("claude").argv
-    crossing = argv[1 : argv.index("claude")]
-    deadline = crossing.pop()
+    call = result.command("claude")
+    child_env = call.kwargs["env"]
 
-    assert crossing == [
-        "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=0",
-        "BOT_NAME=tend-bot",
-        "BOT_ID=42",
-        "CI=true",
-        "BASH_MAX_TIMEOUT_MS=900000",
-    ]
+    assert child_env["CONSUMER_TOOL_VAR"] == "kept"
+    assert child_env["CLAUDE_CODE_SUBPROCESS_ENV_SCRUB"] == "0"
+    assert child_env["BOT_NAME"] == "tend-bot"
+    assert child_env["BOT_ID"] == "42"
+    assert child_env["CI"] == "true"
+    assert child_env["BASH_MAX_TIMEOUT_MS"] == "900000"
     # When the supervisor's 900 s bound stops the run, so a CI poll can hand
     # back before it.
-    name, _, value = deadline.partition("=")
-    assert name == "TEND_DEADLINE"
-    assert -5 <= int(value) - 900 - time.time() <= 1
-    assert argv[0] == "/usr/bin/env"
+    assert -5 <= int(child_env["TEND_DEADLINE"]) - 900 - time.time() <= 1
+    assert call.argv[0] == "/home/tend-sandbox/.local/bin/claude"
 
 
 def test_launch_writes_settings_inside_the_existing_sandbox(
@@ -771,6 +773,7 @@ def test_main_refuses_to_start_without_an_input_it_needs_late(
     without the check its absence would surface as a bare KeyError.
     """
     for name in (
+        "AGENT_HOME",
         "TEND_RUN_DIR",
         "GITHUB_WORKSPACE",
         "TEND_MODEL",

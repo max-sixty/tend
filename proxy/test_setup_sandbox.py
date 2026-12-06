@@ -45,10 +45,10 @@ def _paths(tmp_path: Path) -> setup_sandbox.Paths:
 )
 def test_agent_path_carries_the_job_path_entry_for_entry(job_path: str) -> None:
     assert setup_sandbox.agent_path(job_path) == [
-        # Where the Claude binary installs.
-        str(setup_sandbox.AGENT_HOME / ".local/bin"),
         *job_path.split(os.pathsep),
-        # Last, so a version the consumer installed stays selected.
+        # Last, so consumer tools and system paths stay ahead of anything in
+        # the sandbox user's home.
+        str(setup_sandbox.AGENT_HOME / ".local/bin"),
         str(setup_sandbox.TEND_AGENT_UV_DIR),
     ]
 
@@ -105,8 +105,9 @@ def test_proxy_runs_the_locked_closure_isolated_from_consumer_configuration(
     paths = _paths(tmp_path)
     command = setup_sandbox.mitmdump_command(paths, ["--version"])
 
-    run = command.index("run")
-    assert command[run + 1 :] == [
+    assert command == [
+        str(paths.tend_uv_dir / "uv"),
+        "run",
         "--no-config",
         "--no-python-downloads",
         "--python",
@@ -120,25 +121,24 @@ def test_proxy_runs_the_locked_closure_isolated_from_consumer_configuration(
         "mitmdump",
         "--version",
     ]
-    # The installed closure stays where the agent can't reach it.
-    assert (
-        command[1] == f"UV_PROJECT_ENVIRONMENT={paths.private_dir / 'tend-proxy-venv'}"
-    )
 
 
 def test_proxy_uses_its_cache_without_consumer_uv_controls(
-    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    paths = _paths(tmp_path)
     monkeypatch.setenv("UV_NO_SYNC", "1")
     monkeypatch.setenv("UV_PYTHON", "consumer-python")
     monkeypatch.setenv("UV_CACHE_DIR", "/runner/tend-proxy-uv")
     monkeypatch.setenv("PATH", "/consumer/bin:/usr/bin")
     monkeypatch.setenv("TEND_GH_TOKEN", "test-token")
 
-    environment = setup_sandbox.proxy_environment()
+    environment = setup_sandbox.proxy_environment(paths)
 
     assert {k: v for k, v in environment.items() if k.startswith("UV_")} == {
-        "UV_CACHE_DIR": "/runner/tend-proxy-uv"
+        "UV_CACHE_DIR": "/runner/tend-proxy-uv",
+        # The installed closure stays where the agent can't reach it.
+        "UV_PROJECT_ENVIRONMENT": str(paths.private_dir / "tend-proxy-venv"),
     }
     assert environment["PATH"] == "/consumer/bin:/usr/bin"
     assert environment["TEND_GH_TOKEN"] == "test-token"

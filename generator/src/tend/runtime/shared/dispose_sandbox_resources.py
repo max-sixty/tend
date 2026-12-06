@@ -39,7 +39,7 @@ def main() -> int:
         sandbox = os.environ.get("SANDBOX", "")
         if sandbox:
             live = subprocess.run(
-                ["/usr/bin/pgrep", "-u", sandbox],
+                ["pgrep", "-u", sandbox],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 check=False,
@@ -57,8 +57,8 @@ def main() -> int:
         # walking the home as root.
         subprocess.run(
             [
-                "/usr/bin/sudo",
-                "/usr/bin/rm",
+                "sudo",
+                "rm",
                 "-rf",
                 "--one-file-system",
                 "--",

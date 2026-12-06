@@ -323,7 +323,7 @@ def _working_paths() -> tuple[Path, Path]:
 
 def _remove_working_copy(directory: Path, key_file: Path) -> None:
     subprocess.run(
-        ["/usr/bin/sudo", "/usr/bin/rm", "-rf", "--", str(directory), str(key_file)],
+        ["sudo", "rm", "-rf", "--", str(directory), str(key_file)],
         check=True,
     )
 
@@ -360,8 +360,8 @@ def prepare(gist_id: str, repository: str, gist_owner: str) -> int:
             exports["TEND_AUTO_MEMORY_SETTINGS"] = str(settings)
         subprocess.run(
             [
-                "/usr/bin/sudo",
-                "/usr/bin/chown",
+                "sudo",
+                "chown",
                 "-R",
                 f"{values['SANDBOX']}:{values['SANDBOX']}",
                 str(directory),
@@ -388,8 +388,8 @@ def finish(gist_id: str, repository: str, gist_owner: str) -> int:
         raise GistMemoryError("memory directory must not be a symlink")
     subprocess.run(
         [
-            "/usr/bin/sudo",
-            "/usr/bin/chown",
+            "sudo",
+            "chown",
             "--recursive",
             "--no-dereference",
             f"{os.getuid()}:{os.getgid()}",

@@ -82,7 +82,7 @@ def sudo(
     capture: bool = False,
     input: str | None = None,
 ) -> subprocess.CompletedProcess[str]:
-    argv = ["/usr/bin/sudo"]
+    argv = ["sudo"]
     if user:
         argv.extend(["-u", user])
     argv.extend(args)
@@ -118,13 +118,15 @@ class Paths:
 
 
 def agent_path(runner_tool_path: str) -> list[str]:
-    """The sandbox PATH: the job's own, plus the two directories Tend installs."""
-    # Last, so a version the consumer installed stays selected.
+    """The sandbox PATH: the job's own, with Tend's sandbox-home dirs last."""
+    # Last, so consumer tools and system paths take precedence over anything in
+    # the sandbox user's home (which persists across jobs on self-hosted
+    # runners).
     return list(
         dict.fromkeys(
             [
-                str(AGENT_HOME / ".local/bin"),
                 *filter(None, runner_tool_path.split(os.pathsep)),
+                str(AGENT_HOME / ".local/bin"),
                 str(TEND_AGENT_UV_DIR),
             ]
         )
@@ -196,32 +198,30 @@ def write_agent_environment(
 
 
 def ensure_sandbox_user() -> None:
-    exists = (
-        command(["/usr/bin/id", SANDBOX], check=False, capture=True).returncode == 0
-    )
+    exists = command(["id", SANDBOX], check=False, capture=True).returncode == 0
     if not exists:
         sudo(
-            "/usr/sbin/useradd",
+            "useradd",
             "-m",
             "-s",
-            "/usr/bin/bash",
+            "/bin/bash",
             SANDBOX,
         )
-    uid = command(["/usr/bin/id", "-u", SANDBOX], capture=True).stdout.strip()
+    uid = command(["id", "-u", SANDBOX], capture=True).stdout.strip()
     log(f"user {SANDBOX} uid={uid}")
 
 
 def prepare_agent_home() -> None:
     """Create the sandbox-owned directories outside the view."""
     for directory in (TEND_RUN_DIR, AGENT_TMP_DIR, CLAUDE_CONFIG_DIR, CODEX_HOME):
-        sudo("/usr/bin/mkdir", "-p", str(directory), user=SANDBOX)
-    sudo("/usr/bin/mkdir", "-p", "-m", "700", str(AGENT_RUNTIME_DIR), user=SANDBOX)
+        sudo("mkdir", "-p", str(directory), user=SANDBOX)
+    sudo("mkdir", "-p", "-m", "700", str(AGENT_RUNTIME_DIR), user=SANDBOX)
     log(f"run dir {TEND_RUN_DIR}")
 
 
 def strip_checkout_credentials(paths: Paths) -> bool:
     """Remove every persisted checkout credential and verify none resolves."""
-    git = ["/usr/bin/git", "-C", str(paths.workspace), "config", "--local"]
+    git = ["git", "-C", str(paths.workspace), "config", "--local"]
     command(
         [*git, "--unset-all", "http.https://github.com/.extraheader"],
         check=False,
@@ -236,7 +236,7 @@ def strip_checkout_credentials(paths: Paths) -> bool:
         if key:
             command([*git, "--unset", key], check=False, capture=True)
     sudo(
-        "/usr/bin/find",
+        "find",
         str(paths.runner_temp),
         "-maxdepth",
         "2",
@@ -276,13 +276,10 @@ def mitmdump_command(paths: Paths, args: list[str]) -> list[str]:
 
     ``--frozen`` installs the locked versions and checks every distribution
     against the lock's hashes, so nothing the process holding the real
-    credentials imports is resolved at job time. The venv lives in the private
-    dir, out of the agent's reach and gone with the runtime root.
-    ``--no-build`` refuses an sdist, whose build backend the lock doesn't pin.
+    credentials imports is resolved at job time. ``--no-build`` refuses an sdist,
+    whose build backend the lock doesn't pin.
     """
     return [
-        "/usr/bin/env",
-        f"UV_PROJECT_ENVIRONMENT={paths.private_dir / 'tend-proxy-venv'}",
         str(paths.tend_uv_dir / "uv"),
         "run",
         "--no-config",
@@ -300,23 +297,28 @@ def mitmdump_command(paths: Paths, args: list[str]) -> list[str]:
     ]
 
 
-def proxy_environment() -> dict[str, str]:
+def proxy_environment(paths: Paths) -> dict[str, str]:
     """Install the locked proxy independently of the consumer's uv settings.
 
-    The action supplies UV_CACHE_DIR; all other uv controls belong to the
-    consumer's own commands. The private venv is set by mitmdump_command.
+    The action supplies ``UV_CACHE_DIR`` and places the venv in the private
+    dir via ``UV_PROJECT_ENVIRONMENT`` (out of the agent's reach and gone with
+    the runtime root); all other uv controls belong to the consumer's own
+    commands.
     """
     return {
-        name: value
-        for name, value in os.environ.items()
-        if not name.startswith("UV_") or name == "UV_CACHE_DIR"
+        **{
+            name: value
+            for name, value in os.environ.items()
+            if not name.startswith("UV_") or name == "UV_CACHE_DIR"
+        },
+        "UV_PROJECT_ENVIRONMENT": str(paths.private_dir / "tend-proxy-venv"),
     }
 
 
 def start_proxy(paths: Paths) -> bool:
     paths.confdir.mkdir(parents=True, exist_ok=True)
     paths.confdir.chmod(0o700)
-    environment = proxy_environment()
+    environment = proxy_environment(paths)
     command(mitmdump_command(paths, ["--version"]), env=environment)
     log("starting proxy")
     proxy_log = paths.proxy_log.open("wb")
@@ -364,8 +366,8 @@ def start_proxy(paths: Paths) -> bool:
         error("proxy CA not generated; mitmdump failed to start")
         _show_proxy_log(paths.proxy_log)
         return False
-    sudo("/usr/bin/cp", str(generated_ca), str(PROXY_CA_CERT))
-    sudo("/usr/sbin/update-ca-certificates", capture=True)
+    sudo("cp", str(generated_ca), str(PROXY_CA_CERT))
+    sudo("update-ca-certificates", capture=True)
     log(f"proxy up at {PROXY_URL}; CA trusted")
     return True
 

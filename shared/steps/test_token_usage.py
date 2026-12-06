@@ -150,7 +150,7 @@ def reaped(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def _run_without_sudo(run_command: Callable[..., None], *argv: str) -> None:
-    if argv[:2] == ("/usr/bin/sudo", "-n") and "copy-session-tree" in argv:
+    if argv[:2] == ("sudo", "-n") and "copy-session-tree" in argv:
         start = argv.index("copy-session-tree") + 1
         source, destination, uid, gid = argv[start:]
         try:

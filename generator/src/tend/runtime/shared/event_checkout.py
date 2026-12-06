@@ -20,6 +20,10 @@ from pathlib import Path
 from typing import Any
 
 STEP = "event-checkout"
+# System git, not PATH: after checking out a PR tree, PATH can include a
+# workspace directory (such as .venv/bin or node_modules/.bin) that the PR just
+# wrote, which would otherwise let the PR shadow git and defeat config pinning.
+GIT = "/usr/bin/git"
 OBJECT_ID = re.compile(r"[0-9a-fA-F]{40}(?:[0-9a-fA-F]{24})?\Z")
 # Both CLIs discover instructions and skills at any depth. Bare directory
 # pathspecs also catch symlinks planted at .claude or .agents themselves.
@@ -67,7 +71,7 @@ def git(
     capture: bool = False,
 ) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        ["/usr/bin/git", *args],
+        [GIT, *args],
         cwd=cwd,
         check=check,
         text=True,
@@ -216,7 +220,7 @@ def restore_sensitive_config(workspace: Path, base_sha: str) -> None:
     # hide a gitlink planted at an instruction path.
     changed = subprocess.run(
         [
-            "/usr/bin/git",
+            GIT,
             "diff",
             "--no-renames",
             "--ignore-submodules=none",

@@ -4,7 +4,7 @@ Inside the shared sandbox lifecycle, composes the agent's settings and launch en
 supervises it to exit or timeout, then turns the finished stream-json into the
 step's exit code and ``::error::`` annotation.
 
-Reads (env): ``TEND_RUN_DIR``,
+Reads (env): ``AGENT_HOME``, ``TEND_RUN_DIR``,
 ``GITHUB_WORKSPACE``, ``TEND_MODEL``,
 ``TEND_EFFORT``, ``TEND_ARGS``, ``TEND_ALLOWED_TOOLS``,
 ``TEND_SYSTEM_PROMPT``, ``TEND_PROMPT``, ``TEND_TIMEOUT_SEC``,
@@ -102,32 +102,16 @@ def settings(allowed_tools: str) -> dict[str, Any]:
 
 def launch_argv(
     *,
+    claude_bin: str,
     model: str,
     effort: str = "",
     extra_args: str = "",
     allowed_tools: str,
     system_prompt: str,
     prompt: str,
-    subprocess_env_scrub: str,
-    bot_name: str,
-    bot_id: str,
-    ci: str,
-    timeout_sec: int,
-    deadline: int,
     settings_file: str = "",
 ) -> list[str]:
     """The command that launches the agent inside the existing sandbox.
-
-    The process inherits the lifecycle's environment; tend's own
-    ``BOT_*``/``CI`` assignments carry the action's values.
-
-    ``BASH_MAX_TIMEOUT_MS`` lifts the Bash tool's ceiling on one command's
-    timeout from Claude Code's 10-minute default to the run's own bound. A
-    command past its timeout is moved to the background, and a headless run
-    doesn't reliably act on its completion, so a wait that must end in the
-    foreground — a CI poll ahead of a merge or a dismissal — runs as long as
-    the checks it waits on. ``TEND_DEADLINE`` is when the supervisor stops the
-    run, in epoch seconds, so such a wait can hand back before it.
 
     The model, tools and prompts are argv rather than environment: nothing on
     the far side reads them, and ``--permission-mode`` is what actually sets
@@ -135,15 +119,7 @@ def launch_argv(
     2.1.257 ignores ``defaultMode: bypassPermissions`` there.
     """
     argv = [
-        "/usr/bin/env",
-        *(["-u", "CLAUDE_CODE_DISABLE_AUTO_MEMORY"] if settings_file else []),
-        f"CLAUDE_CODE_SUBPROCESS_ENV_SCRUB={subprocess_env_scrub}",
-        f"BOT_NAME={bot_name}",
-        f"BOT_ID={bot_id}",
-        f"CI={ci}",
-        f"BASH_MAX_TIMEOUT_MS={timeout_sec * 1000}",
-        f"TEND_DEADLINE={deadline}",
-        "claude",
+        claude_bin,
         "-p",
         *(arg for arg in extra_args.split("\n") if arg),
         "--model",
@@ -334,6 +310,7 @@ def main() -> int:
     if os.environ.get("TEND_INSIDE_SANDBOX") != "1":
         raise RuntimeError("run_claude may run only inside the sandbox lifecycle")
     env = _common.require_env(
+        "AGENT_HOME",
         "TEND_RUN_DIR",
         "GITHUB_WORKSPACE",
         "TEND_MODEL",
@@ -365,26 +342,37 @@ def main() -> int:
 
     # The launch already applied the curated agent environment. Do not
     # reconstruct it here.
+    timeout_sec = int(env["TEND_TIMEOUT_SEC"])
+    settings_file = os.environ.get("TEND_AUTO_MEMORY_SETTINGS", "")
     argv = launch_argv(
+        claude_bin=str(Path(env["AGENT_HOME"]) / ".local/bin/claude"),
         model=env["TEND_MODEL"],
         effort=os.environ.get("TEND_EFFORT", ""),
         extra_args=os.environ.get("TEND_ARGS", ""),
         allowed_tools=env["TEND_ALLOWED_TOOLS"],
         system_prompt=env["TEND_SYSTEM_PROMPT"],
         prompt=env["TEND_PROMPT"],
-        subprocess_env_scrub=env["CLAUDE_CODE_SUBPROCESS_ENV_SCRUB"],
-        bot_name=env["BOT_NAME"],
-        bot_id=env["BOT_ID"],
-        ci=os.environ.get("CI") or "true",
-        timeout_sec=int(env["TEND_TIMEOUT_SEC"]),
-        deadline=supervise.deadline(int(env["TEND_TIMEOUT_SEC"])),
-        settings_file=os.environ.get("TEND_AUTO_MEMORY_SETTINGS", ""),
+        settings_file=settings_file,
     )
+    child_env = dict(os.environ)
+    if settings_file:
+        child_env.pop("CLAUDE_CODE_DISABLE_AUTO_MEMORY", None)
+    # BASH_MAX_TIMEOUT_MS lifts the Bash tool's ceiling on one command's
+    # timeout from Claude Code's 10-minute default to the run's own bound: a
+    # command past its timeout is moved to the background, and a headless run
+    # doesn't reliably act on its completion, so a wait that must end in the
+    # foreground — a CI poll ahead of a merge or a dismissal — runs as long as
+    # the checks it waits on. TEND_DEADLINE is when the supervisor stops the
+    # run, in epoch seconds, so such a wait can hand back before it.
+    child_env["CI"] = os.environ.get("CI") or "true"
+    child_env["BASH_MAX_TIMEOUT_MS"] = str(timeout_sec * 1000)
+    child_env["TEND_DEADLINE"] = str(supervise.deadline(timeout_sec))
     run = supervise.supervise(
         argv,
-        timeout_sec=int(env["TEND_TIMEOUT_SEC"]),
+        timeout_sec=timeout_sec,
         stdout=stream_json,
         stderr=stderr_log,
+        env=child_env,
     )
     timed_out = run.exit_code is None
     print(

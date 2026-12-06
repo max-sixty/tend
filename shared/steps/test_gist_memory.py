@@ -84,7 +84,7 @@ def test_cli_restores_and_saves_same_run_notes_without_exporting_the_signing_key
 
     def run(args: list[str], **kwargs: object):
         calls.append(args)
-        if args[1] == "/usr/bin/rm":
+        if args[1] == "rm":
             shutil.rmtree(args[-2])
             Path(args[-1]).unlink()
         return subprocess.CompletedProcess(args, 0)
@@ -166,7 +166,7 @@ def test_failed_restore_cleans_working_files_and_exports_no_memory(
     assert github_files.env.read_text() == ""
     assert list(tmp_path.glob("tend-auto-memory*")) == []
     assert len(calls) == 1
-    assert calls[0][:2] == ["/usr/bin/sudo", "/usr/bin/rm"]
+    assert calls[0][:2] == ["sudo", "rm"]
 
 
 def test_cleanup_refuses_paths_outside_the_memory_lifecycle(

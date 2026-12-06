@@ -45,10 +45,10 @@ def _sandbox_command(*args: str) -> list[str]:
     """Run a preparation command as the agent uid before the launch."""
     environment = _sandbox.agent_env(_required_path("AGENT_ENV_FILE"))
     return [
-        "/usr/bin/sudo",
+        "sudo",
         "-u",
         os.environ.get("SANDBOX", ""),
-        "/usr/bin/env",
+        "env",
         *environment,
         *args,
     ]
@@ -63,12 +63,12 @@ def install_plugin() -> int:
     marketplace_source = action_path.parent
     agent_home = _required_path("AGENT_HOME").resolve()
     marketplace_root = agent_home / "tend-marketplace"
-    _run(["/usr/bin/sudo", "/usr/bin/rm", "-rf", "--", str(marketplace_root)])
-    _run(["/usr/bin/sudo", "/usr/bin/mkdir", "-p", str(marketplace_root)])
+    _run(["sudo", "rm", "-rf", "--", str(marketplace_root)])
+    _run(["sudo", "mkdir", "-p", str(marketplace_root)])
     _run(
         [
-            "/usr/bin/sudo",
-            "/usr/bin/cp",
+            "sudo",
+            "cp",
             "-a",
             str(marketplace_source / ".agents"),
             str(marketplace_source / "plugins"),
@@ -77,8 +77,8 @@ def install_plugin() -> int:
     )
     _run(
         [
-            "/usr/bin/sudo",
-            "/usr/bin/chown",
+            "sudo",
+            "chown",
             "-R",
             f"{sandbox}:{sandbox}",
             str(marketplace_root),
@@ -129,7 +129,7 @@ def stage_agents() -> int:
         raise ValueError("SANDBOX is unset")
     agents = _required_path("AGENT_HOME") / ".codex/AGENTS.md"
     _run(
-        ["/usr/bin/sudo", "-u", sandbox, "/usr/bin/tee", str(agents)],
+        ["sudo", "-u", sandbox, "tee", str(agents)],
         capture=True,
         input=body,
     )
@@ -223,21 +223,16 @@ def run_codex() -> int:
             ]
         )
     args.append(os.environ.get("PROMPT", ""))
-    launch = ["/usr/bin/env"]
+    child_env = dict(os.environ)
     if auth_mode == "api-key":
         # The agent's NO_PROXY includes loopback, but the runner-owned
         # Responses proxy lives on host loopback, so only Codex's API client
         # bypasses those exclusions.
-        launch.extend(["NO_PROXY=", "no_proxy="])
-    launch.extend(args)
-    insert_at = launch.index(codex)
-    launch[insert_at:insert_at] = [
-        f"BOT_NAME={os.environ.get('BOT_NAME', '')}",
-        f"BOT_ID={os.environ.get('BOT_ID', '')}",
-        f"CI={os.environ.get('CI') or 'true'}",
-        f"TEND_DEADLINE={supervise.deadline(timeout_sec)}",
-    ]
-    run = supervise.supervise(launch, timeout_sec=timeout_sec)
+        child_env["NO_PROXY"] = ""
+        child_env["no_proxy"] = ""
+    child_env["CI"] = os.environ.get("CI") or "true"
+    child_env["TEND_DEADLINE"] = str(supervise.deadline(timeout_sec))
+    run = supervise.supervise(args, timeout_sec=timeout_sec, env=child_env)
     timed_out = run.exit_code is None
     print(
         f"Supervisor: status={'timeout' if timed_out else 'exited'} "

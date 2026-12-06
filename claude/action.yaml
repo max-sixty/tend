@@ -223,8 +223,7 @@ runs:
         UV_CACHE_DIR: ${{ runner.temp }}/tend-proxy-uv
       run: python3 -E -s "${{ github.action_path }}/../proxy/setup_sandbox.py"
 
-    # Install the claude binary into the sandbox user's home. Nothing else —
-    # a language toolchain here would shadow the consumer's on the sandbox PATH.
+    # Install the claude binary into the sandbox user's home.
     # SANDBOX/AGENT_HOME come from setup_sandbox.py via $GITHUB_ENV.
     - name: Install claude binary (sandbox)
       shell: bash

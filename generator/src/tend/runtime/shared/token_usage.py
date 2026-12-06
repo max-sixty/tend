@@ -333,7 +333,7 @@ def copy_agent_tree(source: Path, destination: Path) -> None:
     """
     destination.mkdir(parents=True, exist_ok=True)
     best_effort(
-        "/usr/bin/sudo",
+        "sudo",
         "-n",
         sys.executable,
         "-I",
