@@ -28,7 +28,7 @@ if args == ["login", "status"]:
         Path(os.environ["CODEX_HOME"], "auth.json").write_text("rewritten\\n")
     print("Logged in using ChatGPT")
 elif args == ["exec", "--help"]:
-    print("--model <MODEL> --sandbox <MODE> --output-last-message <FILE> --config <KEY=VALUE> --json --skip-git-repo-check --trust")
+    print("--model <MODEL> --sandbox <MODE> --output-last-message <FILE> --config <KEY=VALUE> --json --skip-git-repo-check --trust --dangerously-bypass-approvals-and-sandbox")
 elif args[:3] == ["plugin", "marketplace", "add"]:
     pass
 elif args == ["plugin", "add", "--json", "tend-ci-runner@tend"]:

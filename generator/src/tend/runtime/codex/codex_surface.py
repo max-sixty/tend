@@ -23,7 +23,29 @@ REQUIRED_EXEC_FLAGS = (
     "--output-last-message",
     "--config",
 )
-REQUIRED_EXEC_SWITCHES = ("--json", "--skip-git-repo-check", "--trust")
+REQUIRED_EXEC_SWITCHES = (
+    "--json",
+    "--skip-git-repo-check",
+    "--trust",
+    "--dangerously-bypass-approvals-and-sandbox",
+)
+# Every `-c` key the agent launch passes, with a value of the right type. The
+# launch doesn't pass `--strict-config`, so a key a CLI bump renames is
+# otherwise dropped without a word.
+REQUIRED_CONFIG = (
+    'model_reasoning_effort="low"',
+    'cli_auth_credentials_store="file"',
+    "agents.max_concurrent_threads_per_session=1",
+    "background_terminal_max_timeout=1000",
+    "features.memories=false",
+    'model_provider="tend-openai"',
+    (
+        "model_providers.tend-openai={ name = 'probe', "
+        "base_url = 'http://127.0.0.1:1/v1', wire_api = 'responses' }"
+    ),
+    'shell_environment_policy.set.NO_PROXY=""',
+    'shell_environment_policy.set.no_proxy=""',
+)
 UNKNOWN_CONFIG_ERROR = "unknown configuration field"
 
 
@@ -136,10 +158,7 @@ def _probe_strict_config(codex: str, env: dict[str, str]) -> None:
             raise SurfaceError(
                 "codex --strict-config no longer rejects unknown -c keys"
             )
-        for key in (
-            'model_reasoning_effort="low"',
-            'cli_auth_credentials_store="file"',
-        ):
+        for key in REQUIRED_CONFIG:
             known = _run(
                 codex,
                 "exec",
