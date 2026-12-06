@@ -15,13 +15,13 @@ repos:
         args: ["--fix"]
       - id: ruff-format
   - repo: https://github.com/astral-sh/uv-pre-commit
-    rev: 81f5f4cd875cc74ecfdfae601ae47d3fd200ad8d  # frozen: 0.13.10
+    rev: a4082238db3c89d91d857df2399780762c2cdf73  # frozen: 0.13.13
     hooks:
       # One lockfile at the workspace root covers the generator member too.
       - id: uv-lock
         files: ^(generator/)?(pyproject\.toml|uv\.lock)$
   - repo: https://github.com/adhtruong/mirrors-typos
-    rev: 0c917027d64779efad4ad67fa85d47c666e33343  # frozen: v1.52.2
+    rev: 5280ee0148fe2a0d85f0ff9f7c0ad52e24f35aa6  # frozen: v1.53.0
     hooks:
       - id: typos
   - repo: https://github.com/rhysd/actionlint
