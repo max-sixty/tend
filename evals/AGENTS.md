@@ -2,7 +2,7 @@
 
 Codex is the default executor and judge. Default model settings live in `prepare.py`;
 `codex-provider.cjs` sets the reasoning effort. Every attempt starts fresh,
-without original actor history. Run from the repo root with Node 22.22+ and a
+without original actor history. Run from the repo root with Node 22.22.2+, 24.15+ or 26+ (promptfoo's supported range) and a
 local Codex subscription login:
 
 ```bash
