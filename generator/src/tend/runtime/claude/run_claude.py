@@ -358,15 +358,21 @@ def main() -> int:
     if settings_file:
         child_env.pop("CLAUDE_CODE_DISABLE_AUTO_MEMORY", None)
     # BASH_MAX_TIMEOUT_MS lifts the Bash tool's ceiling on one command's
-    # timeout from Claude Code's 10-minute default to the run's own bound: a
-    # command past its timeout is moved to the background, and a headless run
-    # doesn't reliably act on its completion, so a wait that must end in the
-    # foreground — a CI poll ahead of a merge or a dismissal — runs as long as
-    # the checks it waits on. TEND_DEADLINE is when the supervisor stops the
+    # timeout from Claude Code's 10-minute default to the run's own bound, so
+    # a wait that must end in the foreground — a CI poll ahead of a merge or a
+    # dismissal — runs as long as the checks it waits on rather than stopping
+    # at the default. TEND_DEADLINE is when the supervisor stops the
     # run, in epoch seconds, so such a wait can hand back before it.
     child_env["CI"] = os.environ.get("CI") or "true"
     child_env["BASH_MAX_TIMEOUT_MS"] = str(timeout_sec * 1000)
     child_env["TEND_DEADLINE"] = str(supervise.deadline(timeout_sec))
+    # CLAUDE_CODE_DISABLE_BACKGROUND_TASKS removes `run_in_background` from the
+    # Agent and Bash tools, so subagents run in the foreground and the turn
+    # waits for them. Agent subagents otherwise default to the background, and
+    # a parent that ends its turn waiting on one loses it: `claude -p` exits
+    # some minutes after the last turn, and the reap kills the subagent
+    # mid-task. Monitor still runs in the background.
+    child_env["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"] = "1"
     run = supervise.supervise(
         argv,
         timeout_sec=timeout_sec,

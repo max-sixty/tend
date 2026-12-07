@@ -587,6 +587,9 @@ def test_launch_only_adds_harness_names_inside_the_sandbox(
     assert child_env["BOT_ID"] == "42"
     assert child_env["CI"] == "true"
     assert child_env["BASH_MAX_TIMEOUT_MS"] == "900000"
+    # Subagents and Bash commands run in the foreground, so the turn cannot
+    # end while work it started is still running.
+    assert child_env["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"] == "1"
     # When the supervisor's 900 s bound stops the run, so a CI poll can hand
     # back before it.
     assert -5 <= int(child_env["TEND_DEADLINE"]) - 900 - time.time() <= 1
