@@ -209,7 +209,7 @@ Used by both Step 4 (applied to recent diffs) and Step 6 (applied to full files)
 - Missing test coverage for non-trivial logic
 - Other implementations of what the code defines — for each helper, constant, or rule, search the whole repository for other code answering the same question, per **Duplication check** in `/tend-ci-runner:review`
 
-A bug finding earns a PR only where a caller can reach it. For a defect found by reading rather than from an observed failure, name the in-repo call path that triggers it. If no caller can, the finding is a note in the Step 9 summary, not a PR — public visibility doesn't clear the bar on its own, since an item exported incidentally (a utility module under a default-on feature) promises nothing to anyone. Where it *is* part of a published library's documented surface, the fix stands: say so in the PR body, naming the contract rather than the visibility keyword.
+A correctness fix earns a PR only where a caller can reach it. For a defect found by reading rather than from an observed failure, name the in-repo call path that triggers it. If no caller can, the finding is a note in the Step 9 summary, not a PR — public visibility doesn't clear the bar on its own, since an item exported incidentally (a utility module under a default-on feature) promises nothing to anyone. Where it *is* part of a published library's documented surface, the fix stands: say so in the PR body, naming the contract rather than the visibility keyword. The gate covers correctness fixes alone: dead code, stale documentation, and missing tests are judged on their own, since removing dead code needs no caller and a test gap needs only logic worth pinning.
 
 **Convention compliance (from project instructions and skills):**
 - Code patterns that violate conventions stated in the project's instruction files
@@ -295,7 +295,7 @@ That projection orients you; it does not clear a finding. It omits both states a
 
 The default action is a PR, not an issue. If there's a plausible fix, make it — explain uncertainty in the PR description.
 
-Group related findings by theme and complete the supported repairs. A reachable defect this run doesn't fix goes to an issue under item 2, or to a comment on an open issue that already covers it, carrying the reproduction and what couldn't be verified. The Step 9 summary links those issues; it is not where such a defect lives.
+Group related findings by theme and complete the supported repairs. A finding that clears the bar for a PR but that this run doesn't fix — a reachable defect, dead code, a stale doc, a test gap — goes to an issue under item 2, or to a comment on an open issue that already covers it, carrying the evidence (a defect's reproduction) and what couldn't be verified. The Step 9 summary links those issues; it is not where such a finding lives.
 
 For each finding:
 
