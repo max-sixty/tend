@@ -10,21 +10,6 @@ from typing import Any
 from tend.runtime.shared import _common
 
 
-def gh_paginated(path: str) -> list[dict[str, Any]]:
-    # `--slurp` prints one array holding every page.
-    pages = _common.gh_json("api", "--paginate", "--slurp", path)
-    if not all(isinstance(page, list) for page in pages):
-        raise TypeError("paginated GitHub response was not an array")
-    return [item for page in pages for item in page]
-
-
-def actor_login(actor: object) -> str:
-    """Return a GitHub actor login, including for deleted-account records."""
-    if not isinstance(actor, dict):
-        return ""
-    return str(actor.get("login") or "")
-
-
 def actor_type(actor: object) -> str:
     """Return a GitHub actor type — `User`, `Bot`, or "" when unrecorded."""
     if not isinstance(actor, dict):
@@ -71,7 +56,7 @@ def main() -> int:
             except (subprocess.CalledProcessError, json.JSONDecodeError):
                 print(f"review {item_id} not found on PR {pr} — skipping")
                 return verdict(False)
-            review_author = actor_login(review.get("user"))
+            review_author = _common.actor_login(review.get("user"))
             review_author_type = actor_type(review.get("user"))
             review_state = str(review["state"]).lower()
             comment_body = review.get("body") or ""
@@ -89,7 +74,7 @@ def main() -> int:
             if comment.get("pull_request_url") != expected_pr:
                 print(f"comment {item_id} does not belong to PR {pr} — skipping")
                 return verdict(False)
-            comment_author = actor_login(comment.get("user"))
+            comment_author = _common.actor_login(comment.get("user"))
             comment_body = comment.get("body") or ""
             output("url", comment["html_url"])
             output("ts", comment["updated_at"])
@@ -111,7 +96,7 @@ def main() -> int:
         return verdict(False)
 
     if kind == "pull_request_review":
-        inline = gh_paginated(
+        inline = _common.gh_paginated(
             f"repos/{repo}/pulls/{env.get('PAYLOAD_PR', '')}/reviews/"
             f"{env.get('PAYLOAD_ID', '')}/comments"
         )
@@ -139,23 +124,28 @@ def main() -> int:
         if not env.get("PR_URL"):
             if env.get("ISSUE_AUTHOR") == bot or f"@{bot}" in env.get("ISSUE_BODY", ""):
                 return verdict(True)
-            comments = gh_paginated(f"repos/{repo}/issues/{issue_number}/comments")
+            comments = _common.gh_paginated(
+                f"repos/{repo}/issues/{issue_number}/comments"
+            )
             return verdict(
-                any(actor_login(comment.get("user")) == bot for comment in comments)
+                any(
+                    _common.actor_login(comment.get("user")) == bot
+                    for comment in comments
+                )
             )
         pr_number = issue_number
     else:
         pr_number = env.get("PAYLOAD_PR", "")
 
     pr = _common.gh_json("pr", "view", pr_number, "--repo", repo, "--json", "author")
-    pr_author = actor_login(pr.get("author"))
+    pr_author = _common.actor_login(pr.get("author"))
     if pr_author == bot:
         return verdict(True, "participation")
 
-    reviews = gh_paginated(f"repos/{repo}/pulls/{pr_number}/reviews")
-    if any(actor_login(review.get("user")) == bot for review in reviews):
+    reviews = _common.gh_paginated(f"repos/{repo}/pulls/{pr_number}/reviews")
+    if any(_common.actor_login(review.get("user")) == bot for review in reviews):
         return verdict(True, "participation")
-    comments = gh_paginated(f"repos/{repo}/issues/{pr_number}/comments")
-    if any(actor_login(comment.get("user")) == bot for comment in comments):
+    comments = _common.gh_paginated(f"repos/{repo}/issues/{pr_number}/comments")
+    if any(_common.actor_login(comment.get("user")) == bot for comment in comments):
         return verdict(True, "participation")
     return verdict(False)

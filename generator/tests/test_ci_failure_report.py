@@ -1,8 +1,8 @@
 """Tests for ci_failure_report.py — tend-ci-failures' report writer.
 
 Every case is an outward write a maintainer sees: a report filed, a comment
-posted, an issue closed. The runtime module swaps its GitHub boundary, `api`, for an in-memory
-repository.
+posted, an issue closed. The tests swap the module's GitHub boundary, `api` and the shared paginated
+read, for an in-memory repository.
 """
 
 from __future__ import annotations
@@ -54,20 +54,6 @@ class FakeGitHub:
                 and run["event"] == query["event"]
             ]
             return {"workflow_runs": sorted(runs, key=lambda r: -r["id"])}
-        if method == "GET" and (
-            m := re.fullmatch(
-                rf"repos/{REPO}/issues\?labels=([^&]+)&state=open&per_page=100&page=(\d+)",
-                path,
-            )
-        ):
-            if m.group(2) != "1":
-                return []
-            return [
-                issue
-                for issue in self.issues.values()
-                if issue["state"] == "open"
-                and any(label["name"] == m.group(1) for label in issue["labels"])
-            ]
         if method == "POST" and path == f"repos/{REPO}/labels":
             return {}
         if method == "POST" and path == f"repos/{REPO}/issues":
@@ -89,6 +75,18 @@ class FakeGitHub:
             return {}
         raise AssertionError(f"unexpected call: {method} {path}")
 
+    def paginated(self, path: str, quiet: bool = False) -> list[Any]:
+        m = re.fullmatch(
+            rf"repos/{REPO}/issues\?labels=([^&]+)&state=open&per_page=100", path
+        )
+        assert m, f"unexpected listing: {path}"
+        return [
+            issue
+            for issue in self.issues.values()
+            if issue["state"] == "open"
+            and any(label["name"] == m.group(1) for label in issue["labels"])
+        ]
+
 
 def _run(
     run_id: int, conclusion: str, *, event: str = "push", branch: str = "main"
@@ -109,6 +107,7 @@ def _run(
 def github(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> FakeGitHub:
     fake = FakeGitHub()
     monkeypatch.setattr(report, "api", fake)
+    monkeypatch.setattr(report._common, "gh_paginated", fake.paginated)
     monkeypatch.setenv("GITHUB_REPOSITORY", REPO)
     monkeypatch.setenv("GITHUB_EVENT_PATH", str(tmp_path / "event.json"))
     return fake

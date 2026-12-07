@@ -66,18 +66,6 @@ def api(path: str, *, method: str = "GET", body: dict | None = None) -> Any:
     return json.loads(result) if result.strip() else None
 
 
-def paginated(path: str) -> list[dict[str, Any]]:
-    """Every item of a listing, page by page."""
-    items: list[dict[str, Any]] = []
-    page = 1
-    while True:
-        batch = api(f"{path}&page={page}")
-        items += batch
-        if len(batch) < 100:
-            return items
-        page += 1
-
-
 def title(run: dict[str, Any]) -> str:
     return f"`{run['name']}` failing on `{run['head_branch']}` ({run['event']})"
 
@@ -109,7 +97,9 @@ def open_report(repo: str, run: dict[str, Any]) -> dict[str, Any] | None:
 
     The label assigns report ownership independently of who created the issue.
     """
-    issues = paginated(f"repos/{repo}/issues?labels={LABEL}&state=open&per_page=100")
+    issues = _common.gh_paginated(
+        f"repos/{repo}/issues?labels={LABEL}&state=open&per_page=100"
+    )
     return max(
         (
             issue

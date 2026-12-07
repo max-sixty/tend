@@ -23,22 +23,14 @@ query($q: String!) {
 """
 
 
-def _paginated(path: str) -> list[Any]:
-    # `--slurp` prints one array holding every page.
-    pages = _common.gh_json("api", "--paginate", "--slurp", path, quiet=True)
-    if not all(isinstance(page, list) for page in pages):
-        raise TypeError("paginated GitHub response was not an array")
-    return [item for page in pages for item in page]
-
-
 def _output(name: str, value: str | int) -> None:
     _common.set_output(name, str(value))
 
 
 def _notifications(cutoff: str) -> list[Any]:
     try:
-        return _paginated(f"notifications?before={cutoff}")
-    except (json.JSONDecodeError, subprocess.CalledProcessError, TypeError):
+        return _common.gh_paginated(f"notifications?before={cutoff}", quiet=True)
+    except _common.GH_READ_FAILED:
         print("::warning::notifications fetch failed; queue left for the next cycle")
         return []
 
@@ -102,18 +94,12 @@ def _unowned(repo: str, notifications: list[Any], now: datetime) -> int:
     return sum(subject is None or not held(*subject) for subject in subjects)
 
 
-def _actor_login(actor: object) -> str:
-    if not isinstance(actor, dict):
-        return ""
-    return str(actor.get("login") or "")
-
-
 def _is_deferred(pr: dict[str, Any], bot: str) -> bool:
     marker = f"<!-- tend-conflict-deferred head={pr.get('headRefOid', '')} -->"
     comments = pr.get("comments")
     nodes = comments.get("nodes", []) if isinstance(comments, dict) else []
     return any(
-        _actor_login(comment.get("author")) == bot
+        _common.actor_login(comment.get("author")) == bot
         and str(comment.get("body") or "").rstrip().split("\n")[-1] == marker
         for comment in nodes
         if isinstance(comment, dict)
