@@ -587,6 +587,9 @@ def test_launch_only_adds_harness_names_inside_the_sandbox(
     assert child_env["BOT_ID"] == "42"
     assert child_env["CI"] == "true"
     assert child_env["BASH_MAX_TIMEOUT_MS"] == "900000"
+    # Background subagents left running after the last turn are waited for
+    # rather than stopped at Claude Code's 600 s print-mode ceiling.
+    assert child_env["CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS"] == "0"
     # When the supervisor's 900 s bound stops the run, so a CI poll can hand
     # back before it.
     assert -5 <= int(child_env["TEND_DEADLINE"]) - 900 - time.time() <= 1

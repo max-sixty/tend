@@ -367,6 +367,12 @@ def main() -> int:
     child_env["CI"] = os.environ.get("CI") or "true"
     child_env["BASH_MAX_TIMEOUT_MS"] = str(timeout_sec * 1000)
     child_env["TEND_DEADLINE"] = str(supervise.deadline(timeout_sec))
+    # After the last turn, `claude -p` stops background tasks still running
+    # once CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS has passed (600 s by default),
+    # so a parent that ends its turn waiting on a background subagent loses it
+    # mid-task. 0 waits for them indefinitely; the supervisor's timeout still
+    # bounds the run.
+    child_env["CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS"] = "0"
     run = supervise.supervise(
         argv,
         timeout_sec=timeout_sec,
