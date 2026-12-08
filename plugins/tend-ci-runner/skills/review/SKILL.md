@@ -68,7 +68,7 @@ Before reading the diff, scan other open PRs for file overlap. If another PR tou
 
 ### 4. Review
 
-A review is done when the change does what it claims for every input that can reach it in use, not only the case that prompted it; breaks nothing it reaches; and earns what it adds. Ask for nothing beyond that. The project's instruction files and any project review skill say what these mean there; load them.
+A review is done when the fault the change targets is gone for every input that can reach it in use, not only the case that prompted it; the change breaks nothing it reaches; and it earns what it adds. Ask for nothing beyond that. The project's instruction files and any project review skill say what these mean there; load them.
 
 - **Depth.** A docs-only PR or a mechanical rename needs a read for correctness. A new algorithm or state change needs its paths traced, including what earlier steps have changed when a later one fails.
 - **Other inputs.** Check the change against the fault, not only the reported case: other values, orders, callers or platforms that reach the changed code. Report one it leaves failing, and weigh by **Submit** whether users are better served by another round before it merges.
