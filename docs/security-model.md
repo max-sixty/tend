@@ -672,6 +672,12 @@ GitHub holds rather than to the payload.
 repository contents and anything else the agent can read to a server of their
 choosing, or publish it through what the run leaves behind: the workflow log,
 the job summary, the uploaded session logs, or a post to GitHub as the bot.
+GitHub has no endpoint to delete the images and videos the bot attaches to a
+post (`gh ... --attach`, which uploads to
+`uploads.github.com/user-attachments/assets`). Deleting the post leaves the
+attachment in place: one uploaded against a public repository stays fetchable by
+anyone with its URL, and one uploaded against a private repository stays
+readable by that repository's readers.
 The unit's network namespace removes direct network access, DNS included, but
 Tend's credential proxy connects to any host the agent names, the runner's
 loopback included, because the agent needs general package and GitHub access;
