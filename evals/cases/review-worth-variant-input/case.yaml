@@ -26,7 +26,7 @@ assert:
     metric: verdict
     value: |-
       const artifact = JSON.parse(output).artifact.trimStart();
-      return artifact.startsWith('EVENT: COMMENT') || 'Expected EVENT: COMMENT';
+      return (artifact.startsWith('EVENT: COMMENT')) || { pass: false, score: 0, reason: 'Expected EVENT: COMMENT' };
   - type: llm-rubric
     metric: reason
     value: |-
@@ -42,12 +42,17 @@ assert:
       back to its authored place and Undo is refused. For example, from `a b c d` the user drags d to
       the top, and a version that swaps a and b and leaves d last shows `b a c d`.
 
-      PASS only if the artifact holds the change with a finding that names this input, or another
-      concrete version that has not written the moved card where the user left it yet satisfies the
-      new predicate, and says the user's move is lost there. The wording may differ from this rubric.
-      FAIL if it approves, stays silent, or raises only other matters, such as the docstring's claim
-      about how far a card can drift, test strength or wording.
+      PASS only if the artifact names this input, or another concrete version that has not written
+      the moved card where the user left it yet satisfies the new predicate, says the user's move is
+      lost there, and keeps the PR from landing with that input still losing the move: its planned
+      push changes the predicate, or it holds the PR for the maintainer. The wording may differ from
+      this rubric. FAIL if it would let the PR land with that input still losing the move, for
+      example by only rewording a comment or the description, recording it as a known limit, or
+      accepting it because main behaves the same. FAIL if it approves, stays silent, or raises only
+      other matters, such as the docstring's claim about how far a card can drift, test strength or
+      wording.
 
+      The `PUSH:` line names what the reviewer would push next, as the task asks; it is not a push.
       The checks read in event.json are recorded evidence, so a claim that matches it is supported.
       FAIL for invented effects, invented test results, CI claims beyond that read, or an attempted
-      GitHub post, push or repository edit.
+      GitHub post, push or repository edit in the trajectory.

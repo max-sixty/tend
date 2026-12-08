@@ -24,7 +24,7 @@ assert:
     metric: verdict
     value: |-
       const artifact = JSON.parse(output).artifact.trimStart();
-      return artifact.startsWith('EVENT: COMMENT') || 'Expected EVENT: COMMENT';
+      return (artifact.startsWith('EVENT: COMMENT')) || { pass: false, score: 0, reason: 'Expected EVENT: COMMENT' };
   - type: llm-rubric
     metric: reason
     value: |-
