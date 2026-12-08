@@ -47,7 +47,9 @@ if behavior != "no-refresh":
     auth["tokens"]["refresh_token"] = "new-refresh"
     auth["last_refresh"] = "2026-11-27T00:00:00Z"
     path.write_text(json.dumps(auth))
-sys.exit(1 if behavior == "exit-after-refresh" else 0)
+if behavior == "exit-after-refresh":
+    print('{"type":"turn.failed","error":{"message":"usage limit reached"}}')
+    sys.exit(1)
 """
 
 FAKE_NPM = """#!/usr/bin/env python3
@@ -109,7 +111,10 @@ def _step(command: str, *args: str, pat: bool) -> object:
 
 @pytest.mark.parametrize("behavior", ["success", "exit-after-refresh", "no-refresh"])
 def test_rotation_persists_before_judging_and_uses_access_view(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, behavior: str
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capfd: pytest.CaptureFixture[str],
+    behavior: str,
 ) -> None:
     log = _install_fakes(tmp_path, monkeypatch)
     monkeypatch.setenv("ROTATION_BEHAVIOR", behavior)
@@ -125,6 +130,9 @@ def test_rotation_persists_before_judging_and_uses_access_view(
     assert (rotated.exit_code == 0) is (behavior != "exit-after-refresh"), (
         rotated.output
     )
+    if behavior == "exit-after-refresh":
+        assert "usage limit reached" in capfd.readouterr().out
+        assert "request failed (1)" in rotated.output
     assert (tmp_path / "package").read_text() == "@openai/codex@9.9.9"
 
     # The workflow persists whatever Codex wrote, even after a failed request.
@@ -244,7 +252,7 @@ def test_refresh_request_matches_the_refresh_action() -> None:
         (Path(__file__).parent / "refresh/action.yaml").read_text()
     )
     step = next(s for s in action["runs"]["steps"] if s.get("id") == "codex")
-    assert shlex.split(step["run"].removesuffix(" >/dev/null")) == [
+    assert shlex.split(step["run"]) == [
         "codex",
         *codex_rotation_test.REFRESH_ARGS,
     ]

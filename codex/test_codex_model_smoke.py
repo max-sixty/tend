@@ -17,7 +17,10 @@ from tend.runtime.codex import codex_model_smoke
 
 @pytest.mark.parametrize("behavior", ["success", "empty", "failure"])
 def test_smoke_requires_response_without_exposing_refresh_chain(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, behavior: str
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capfd: pytest.CaptureFixture[str],
+    behavior: str,
 ) -> None:
     login = tmp_path / "saved-login.json"
     login.write_text(
@@ -45,7 +48,9 @@ assert "OPENAI_API_KEY" not in os.environ and "CODEX_API_KEY" not in os.environ
 assert "CODEX_AUTH_JSON" not in os.environ
 args = sys.argv[1:]
 Path(os.environ["SMOKE_MODEL"]).write_text(args[args.index("--model")+1])
-if os.environ["SMOKE_BEHAVIOR"] == "failure": sys.exit(1)
+if os.environ["SMOKE_BEHAVIOR"] == "failure":
+    print("ERROR: usage limit reached", file=sys.stderr)
+    sys.exit(1)
 if os.environ["SMOKE_BEHAVIOR"] == "success":
     Path(args[args.index("--output-last-message")+1]).write_text("MODEL_OK")
 """)
@@ -82,6 +87,8 @@ shutil.copy2(os.environ["SMOKE_CLI"], target)
         ],
     )
     assert (result.exit_code == 0) is (behavior == "success"), result.output
+    if behavior == "failure":
+        assert "ERROR: usage limit reached" in capfd.readouterr().err
     assert login.read_bytes() == before
     assert (
         tmp_path / "model"
