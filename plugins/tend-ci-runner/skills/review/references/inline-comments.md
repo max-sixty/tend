@@ -32,6 +32,8 @@ tend runtime review-preflight post <number> -- \
     --input "$TMPDIR/review-final.json"
 `````
 
+To show an image in the review body or an inline comment, upload it with the recipe in **Images and video** in `/tend-ci-runner:post-to-github` and put the URL it returns in the Markdown.
+
 **Do not** use `-f 'comments[0][path]=...'` flag syntax — `gh api` converts array indices to object keys, which GitHub rejects.
 
 A `suggestion` block (**Submit** says when) replaces every line from `start_line` (or `line` alone) to `line`, deleting each one the block doesn't reproduce. Keep the range to a few lines read from the diff hunk, clear of markdown fences, which GitHub's parser can take as the block's delimiter.

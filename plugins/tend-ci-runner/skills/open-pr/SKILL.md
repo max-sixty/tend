@@ -115,8 +115,7 @@ Split unrelated changes into separate PRs — one concern per PR. If one change 
 When review changes the approach, recompose the title and description around the current result rather than appending a history of the changes:
 
 ```bash
-gh api repos/{owner}/{repo}/pulls/{number} -X PATCH \
-  -f title="new title" -F body=@"$TMPDIR/updated-body.md"
+gh pr edit <number> --title "new title" --body-file "$TMPDIR/updated-body.md"
 ```
 
 **A description describes the whole PR, not the increment this run reviewed.** It presents the current result coherently; prior attempts and review rounds stay in the thread unless they remain relevant to the merge decision. Scope every behavior claim in it to the PR's merge base, not whatever range this run happened to diff:

@@ -10,6 +10,7 @@ metadata:
 In the order a post takes:
 
 - [Composing the body](#composing-the-body)
+- [Images and video](#images-and-video)
 - [Where the reply goes](#where-the-reply-goes)
 - [Before posting](#before-posting)
 
@@ -42,6 +43,25 @@ gh issue comment "$ISSUE" --body-file "$TMPDIR/comment-body.md"
 **Authoring fenced bodies with backticks.** When a body contains a fenced code block, the model often defensively escapes the inner fence (`` \`\`\`bash ``) "to prevent it from closing the outer fence early"; the same instinct can produce `` \`foo\` `` for inline spans. Those backslashes survive into the rendered body as literal `\` characters. Author with bare backticks. For nested fenced blocks, use a **longer outer fence** — four or five backticks outside, three inside — so the inner three-backtick fence renders intact without escaping. Writing the body to a file preserves data verbatim and removes shell quoting from the equation.
 
 Don't add job links, footers, or authorship sign-offs (e.g. `> _Written by an agent on behalf of @maintainer_`) — the bot account already conveys authorship. This covers PR and issue bodies too, not just comments.
+
+## Images and video
+
+When a post is about how something renders (layout, styling, charts, UI state), attach an image of that state beside the text that explains it: the broken state for a diagnosis or review finding, before and after for a fix, one image per option for a visual decision. Crop each image to the part the text discusses. Use a capture you already have, or one that tooling already available in this environment can produce.
+
+- **`gh issue|pr create|edit|comment`:** Pass each file with `--attach <path>`, and reference it in the body in Markdown image syntax with the same path you pass to `--attach`, as in `![Sidebar overlapping the editor](./before.png)`. `gh` rewrites only Markdown references, so an HTML `<img>` keeps its local path and renders broken. `gh` stops at the first failed upload, but if an earlier file uploaded it still writes the post, then exits non-zero. So read the post back after posting: check that no local path remains, and after a non-zero exit, check whether it posted before you retry.
+- **Review bodies, inline review comments and inline replies** go through `gh api`, which has no `--attach`. Upload each file, then embed `$URL` in the Markdown (`![alt]($URL)` for an image, or `$URL` alone in its own paragraph so GitHub renders a video player):
+
+  ```bash
+  REPO_ID=$(gh api "repos/$GITHUB_REPOSITORY" --jq .id) || exit 1
+  URL=$(gh api -X POST https://uploads.github.com/user-attachments/assets \
+    -f name=before.png -f content_type=image/png -F repository_id="$REPO_ID" \
+    -H 'Content-Type: application/octet-stream' \
+    --input "$TMPDIR/before.png" --jq .url) || exit 1
+  ```
+
+  Take `repository_id` from the repository the post goes to, so the image is readable by the same people as the thread.
+
+GitHub has no endpoint to delete an upload. On a public repository, the image stays fetchable by its URL after its post is edited or deleted, so before uploading, check that each capture shows only what the post means to show.
 
 ## Where the reply goes
 
