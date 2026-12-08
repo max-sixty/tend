@@ -319,19 +319,31 @@ def test_leaves_a_pr_with_work_since_the_run_started(
     assert _patch_calls(fake_gh) == []
 
 
+@pytest.mark.parametrize(
+    "reviews",
+    [
+        pytest.param(
+            ((BOT, MID_RUN, "Looks good.", "pushed-mid-run"),), id="with-a-body"
+        ),
+        pytest.param(((BOT, MID_RUN, "", "pushed-mid-run"),), id="empty-approval"),
+        pytest.param(
+            (
+                (BOT, MID_RUN, "", "pushed-mid-run"),
+                ("maintainer", MID_RUN, "", "pushed-mid-run"),
+            ),
+            id="beside-a-silent-human-approval",
+        ),
+    ],
+)
 def test_marks_a_pr_whose_moved_head_the_run_reviewed(
-    pr_event: Path, fake_gh: FakeGh
+    pr_event: Path, fake_gh: FakeGh, reviews: tuple[tuple[str, str, str, str], ...]
 ) -> None:
     """A push before the review posted is covered when the review is at it."""
     _run_metadata(fake_gh, RUN_STARTED_AT)
     _inbox(fake_gh, [("999", PR_URL, MID_RUN)])
     _subject(
         fake_gh,
-        graphql_subject(
-            pull=True,
-            head="pushed-mid-run",
-            reviews=((BOT, MID_RUN, "Looks good.", "pushed-mid-run"),),
-        ),
+        graphql_subject(pull=True, head="pushed-mid-run", reviews=reviews),
     )
 
     assert mark_notification_read.main() == 0

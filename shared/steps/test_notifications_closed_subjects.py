@@ -69,6 +69,16 @@ def _marked(fake_gh: FakeGh) -> bool:
         ),
         pytest.param(
             graphql_subject(
+                pull=True,
+                state="MERGED",
+                reviews=((BOT, LATER, "", "head-sha"),),
+                threads=((("maintainer", BOT_ACTED),),),
+            ),
+            "review_requested",
+            id="bots-empty-approval-after-an-inline-reply",
+        ),
+        pytest.param(
+            graphql_subject(
                 state="CLOSED",
                 author=BOT,
                 created_at=EARLIER,

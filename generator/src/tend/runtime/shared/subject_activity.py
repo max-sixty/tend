@@ -11,7 +11,9 @@ Decisions this encodes:
   thread comments, edits, and the timeline events a person acts through. The
   REST issue timeline omits inline review replies, so it can't answer this.
 - A review with an empty body is the container for its inline comments, which
-  are read on their own; only a review with a body is activity of its own.
+  are read on their own, so it is not someone else's activity. It is still an
+  action by its author: the bot's standard approval has an empty body, and it
+  is the bot's last word and records the head it reviewed.
 - An edit counts as activity by the editor at the edit time: a person can
   change a request by editing it as well as by replying.
 - Each connection reads its newest 100 entries. One with older entries left
@@ -94,15 +96,17 @@ query($owner: String!, $name: String!, $number: Int!) {{
 class Entry:
     """One thing someone did on the subject.
 
-    *kind* is ``comment`` (conversation or inline), ``review`` (one with a
-    body), ``edit``, or ``event`` (a timeline event a person acts through).
-    *commit* is the reviewed head, on a review.
+    *kind* is ``comment`` (conversation or inline), ``review``, ``edit``, or
+    ``event`` (a timeline event a person acts through). *commit* is the
+    reviewed head, on a review. *silent* marks a review with an empty body,
+    which :meth:`Activity.by_others` doesn't count.
     """
 
     at: str
     login: str
     kind: str
     commit: str | None = None
+    silent: bool = False
 
 
 @dataclass(frozen=True)
@@ -121,6 +125,7 @@ class Activity:
         """
         return any(
             entry.login != bot
+            and not entry.silent
             and entry.at >= since
             and (events or entry.kind != "event")
             for entry in self.entries
@@ -168,11 +173,12 @@ def _entries(subject: dict[str, Any]) -> list[Entry]:
         return entries
     for node in _nodes(subject["reviews"]):
         # A pending review has no submission time and is visible only to its
-        # author; an empty body leaves the review's inline comments to speak.
-        if node.get("submittedAt") and str(node.get("body") or "").strip():
+        # author.
+        if node.get("submittedAt"):
             login = _common.actor_login(node.get("author"))
             commit = (node.get("commit") or {}).get("oid")
-            entries.append(Entry(node["submittedAt"], login, "review", commit))
+            silent = not str(node.get("body") or "").strip()
+            entries.append(Entry(node["submittedAt"], login, "review", commit, silent))
         entries += _edit(node)
     for thread in _nodes(subject["reviewThreads"]):
         entries += _comments(thread["comments"])
