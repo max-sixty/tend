@@ -49,7 +49,7 @@ Don't add job links, footers, or authorship sign-offs (e.g. `> _Written by an ag
 When a post is about how something renders (layout, styling, charts, UI state), attach an image of that state beside the text that explains it: the broken state for a diagnosis or review finding, before and after for a fix, one image per option for a visual decision. Crop each image to the part the text discusses. Use a capture you already have, or one that tooling already available in this environment can produce.
 
 - **`gh issue|pr create|edit|comment`:** Pass each file with `--attach <path>`, and reference it in the body in Markdown image syntax with the same path you pass to `--attach`, as in `![Sidebar overlapping the editor](./before.png)`. `gh` rewrites only Markdown references, so an HTML `<img>` keeps its local path and renders broken. `gh` stops at the first failed upload, but if an earlier file uploaded it still writes the post, then exits non-zero. So read the post back after posting: check that no local path remains, and after a non-zero exit, check whether it posted before you retry.
-- **Review bodies, inline review comments and inline replies** go through `gh api`, which has no `--attach`. Upload each file, then put `$URL` in the Markdown:
+- **Review bodies, inline review comments and inline replies** go through `gh api`, which has no `--attach`. Upload each file, then embed `$URL` in the Markdown (`![alt]($URL)` for an image, or `$URL` alone in its own paragraph so GitHub renders a video player):
 
   ```bash
   REPO_ID=$(gh api "repos/$GITHUB_REPOSITORY" --jq .id) || exit 1
