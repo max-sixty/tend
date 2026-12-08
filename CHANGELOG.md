@@ -6,6 +6,12 @@ published verbatim as that version's GitHub Release notes
 0.1.1 predate this changelog; see the compare views at
 https://github.com/max-sixty/tend/compare for their history.
 
+## 0.3.32
+
+### Fixed
+
+- Bundled triage and bug-fixing skills (`run-tend`, `fix-a-bug`, `open-pr`, and `triage`'s `references/ci-failures.md`) now state that no Tend session starts from the bot's own comments (so unfinished issues wait for the nightly or weekly sweep), keep sessions running feasible experiments before leaving work open, and instruct multi-cause `tend-ci-cause` issues to work independent causes in parallel subagents or split distinct unowned causes into child cause issues. ([#1816](https://github.com/max-sixty/tend/pull/1816))
+
 ## 0.3.31
 
 ### Improved
