@@ -6,12 +6,19 @@ the step on a successful run (``if: success()``).
 
 Decisions this encodes:
 
-- A thread is marked only when its ``updated_at`` predates this run's start.
-  Activity that arrived mid-run is what the next workflow run has to see, so
-  it stays unread. The comparison is made here rather than through the API's
-  ``before`` filter, which has returned threads bumped after the cutoff. Every
-  page of the repository's unread threads is read, since a busy inbox
-  outgrows the first.
+- A thread whose ``updated_at`` predates this run's start is marked. The
+  comparison is made here rather than through the API's ``before`` filter,
+  which has returned threads bumped after the cutoff. Every page of the
+  repository's unread threads is read, since a busy inbox outgrows the first.
+- A thread updated since the run started is marked only when every action on
+  the subject since then was the configured bot's own — usually the reply or
+  review this run posted. Activity by anyone else that arrived mid-run is what
+  the next workflow run has to see, so it stays unread; so does an open PR
+  the bot authored, whose unfinished work the poll hands to a session, and a
+  PR whose live head is neither the event's head nor one this run reviewed.
+  Commit dates can't say when a commit was pushed, so the head comparison is
+  what tells a mid-run push apart. Anything this can't read leaves the thread
+  unread.
 - Without ``run_started_at`` that comparison cannot be made, and marking
   unconditionally would swallow exactly the mid-run activity the guard exists
   to preserve — so a failed or absent timestamp skips this cycle and leaves
@@ -35,9 +42,14 @@ from __future__ import annotations
 
 import os
 import subprocess
+from datetime import datetime, timedelta
 from typing import Any
 
-from tend.runtime.shared import _common
+from tend.runtime.shared import _common, bot_identity, subject_activity
+
+#: How far before ``run_started_at`` activity still counts as mid-run, for
+#: clock skew between the two GitHub timestamps.
+CUSHION = timedelta(seconds=5)
 
 
 def subject_url(repo: str) -> str | None:
@@ -62,22 +74,60 @@ def subject_url(repo: str) -> str | None:
 
 def threads_to_mark(
     notifications: list[Any], url: str, run_started_at: str
-) -> list[str]:
-    """The ids of the threads for *url* last touched before the run started.
+) -> tuple[list[str], list[str]]:
+    """The ids of the threads for *url*, split by the run's start.
 
+    The first list was last touched before the run started; the second since.
     Both timestamps are ISO-8601 in UTC, so comparing them as strings orders
-    them chronologically. A thread carrying no stamp stays unread: its age is
+    them chronologically. A thread carrying no stamp is in neither: its age is
     unknown, and marking it could swallow the mid-run activity this guards.
     """
-    return [
-        str(notification["id"])
-        for notification in notifications
-        if isinstance(notification, dict)
-        and _common.dig(notification, "subject", "url") == url
-        and notification.get("id") is not None
-        and isinstance(notification.get("updated_at"), str)
-        and notification["updated_at"] < run_started_at
-    ]
+    settled: list[str] = []
+    touched: list[str] = []
+    for notification in notifications:
+        if not (
+            isinstance(notification, dict)
+            and _common.dig(notification, "subject", "url") == url
+            and notification.get("id") is not None
+            and isinstance(notification.get("updated_at"), str)
+        ):
+            continue
+        before = notification["updated_at"] < run_started_at
+        (settled if before else touched).append(str(notification["id"]))
+    return settled, touched
+
+
+def only_the_bot_since(
+    activity: subject_activity.Activity, bot: str, run_started_at: str
+) -> bool:
+    """Whether everything on the subject since the run started was *bot*'s.
+
+    See the module docstring for the PR conditions.
+    """
+    started = datetime.fromisoformat(run_started_at)
+    since = (started - CUSHION).strftime("%Y-%m-%dT%H:%M:%SZ")
+    if activity.by_others(bot, since):
+        return False
+    if not activity.is_pull:
+        return True
+    if activity.state == "OPEN" and activity.author == bot:
+        return False
+    seen = {_common.subject_sha()} | {
+        entry.commit
+        for entry in activity.entries
+        if entry.login == bot and entry.kind == "review" and entry.at >= since
+    }
+    return activity.head is not None and activity.head in seen
+
+
+def _quiet(repo: str, url: str, run_started_at: str) -> bool:
+    """:func:`only_the_bot_since` for *url*, ``False`` on any failed read."""
+    try:
+        bot, _ = bot_identity.read()
+        activity = subject_activity.read(repo, int(url.rpartition("/")[2]))
+        return only_the_bot_since(activity, bot, run_started_at)
+    except subject_activity.UNREADABLE:
+        return False
 
 
 def main() -> int:
@@ -114,7 +164,10 @@ def main() -> int:
         _common.annotate("warning", "Failed to mark notification as read (non-fatal)")
         return 0
 
-    for thread_id in threads_to_mark(notifications, url, run_started_at):
+    settled, touched = threads_to_mark(notifications, url, run_started_at)
+    if touched and _quiet(repo, url, run_started_at):
+        settled += touched
+    for thread_id in settled:
         try:
             _common.gh("api", f"notifications/threads/{thread_id}", "-X", "PATCH")
         except subprocess.CalledProcessError:
