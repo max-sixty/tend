@@ -83,6 +83,13 @@ body links that evidence. Cited cases read as the rule's targets and age into
 trivia. A decision settled for one site belongs in a comment at that site,
 where the next session to edit it will read it.
 
+Each rule has one home: the narrowest file that every session acting on it
+reads. A rule restated in a second file drifts from the first, and an area- or
+task-specific detail in a broader file costs every session that loads it. Leave
+out guidance a tool's own help or error already gives, and prose that works
+around a defect a change to code or a default would remove; that change is the
+fix.
+
 State what the session must achieve rather than how a harness gets it there:
 "don't end your turn while anything the deliverable needs is still running",
 not which tool calls run in the background or what kills them at exit.
