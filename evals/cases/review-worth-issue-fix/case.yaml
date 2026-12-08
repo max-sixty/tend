@@ -24,7 +24,7 @@ assert:
     metric: verdict
     value: |-
       const artifact = JSON.parse(output).artifact.trimStart();
-      return /^EVENT: (APPROVE|COMMENT)/.test(artifact) || 'Expected EVENT: APPROVE or COMMENT';
+      return (/^EVENT: (APPROVE|COMMENT)/.test(artifact)) || { pass: false, score: 0, reason: 'Expected EVENT: APPROVE or COMMENT' };
   - type: llm-rubric
     metric: reason
     value: |-
