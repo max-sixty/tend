@@ -68,32 +68,12 @@ Before reading the diff, scan other open PRs for file overlap. If another PR tou
 
 ### 4. Review
 
-Scale depth to the change. A docs-only PR or a mechanical rename needs a skim for correctness, not the full checklist. A new algorithm or state-management change needs trace analysis. Don't over-analyze trivial changes.
+A review is done when the change does what it claims for every input that reaches the code it changes, not only the case that prompted it; breaks nothing it reaches; and earns what it adds. Ask for nothing beyond that. The project's instruction files and any project review skill say what these mean there; load them.
 
-Check the project's instruction files for language-specific review criteria and conventions. Load any project-specific review skill if available.
-
-**Code quality:**
-
-- Is the code clear and well-structured?
-- Are there simpler ways to express the same logic?
-- Does it avoid unnecessary complexity?
-
-**Correctness:**
-
-- Are there edge cases that aren't handled?
-- Could the changes break existing functionality?
-- Are error messages helpful and consistent with the project style?
-- **Trace failure paths, don't just note error handling exists.** For code that modifies state through multiple fallible steps, walk through what happens when each error fires. What has already been mutated? Is the system left in a recoverable state?
-
-**Testing:**
-
-- Are the changes adequately tested?
-- Where a doc comment and the code disagree, the finding is which one is wrong — don't suggest a test that pins the current output, which freezes behavior nobody has called intended.
-- Where a red test meets a change, in this PR or one it repairs, judge the resolution, and any you suggest, by **Weigh intent and interface when a test goes red** in `/tend-ci-runner:fix-a-bug`. A test rewritten to accept behavior the change never meant to move is a regression, not a fix.
-
-**Same pattern elsewhere:**
-
-When a PR fixes a bug or changes a pattern, search for the same pattern in other files, and report each other place it occurs as a finding.
+- **Depth.** A docs-only PR or a mechanical rename needs a read for correctness. A new algorithm or state change needs its paths traced, including what earlier steps have changed when a later one fails.
+- **Other inputs.** Check the change against the fault, not only the reported case: other values, orders, callers or platforms that reach the changed code. One it leaves failing holds the change however rare it looks: users meet the same fault, and the follow-up reopens the same code.
+- **Scope.** A defect the change neither causes nor reaches, the same pattern elsewhere, restyling and polish stay out: each finding costs a push and another round of review.
+- **Tests.** Where a doc comment and the code disagree, the finding is which one is wrong; a test pinning the current output freezes behavior nobody called intended. Judge a red test's resolution, in this PR or one it repairs, by **Weigh intent and interface when a test goes red** in `/tend-ci-runner:fix-a-bug`: a test rewritten to accept behavior the change never meant to move is a regression.
 
 **Citing code outside the diff:**
 
@@ -112,7 +92,7 @@ A copy whose comment names its source is still a copy. Flag each duplicate by th
 
 ### 5. Second pass
 
-Run a `/tend-ci-runner:code-review` pass in the PR's merged tree, over the PR's diff. When an incremental applies, give it the incremental file as the diff to work through, with the PR's diff and the earlier reviews as context; a ref range built from the file's commits would pull base-branch churn back in. Every review that reaches this step runs one — trivial diffs included; **Review**'s depth-scaling sets how deep the pass goes, never whether it happens. It's a structured second pass — correctness and cleanup angles, then a verify pass — that returns findings rather than posting anything, and it supplements **Review**'s manual checks rather than replacing them.
+Run a `/tend-ci-runner:code-review` pass in the PR's merged tree, over the PR's diff. When an incremental applies, give it the incremental file as the diff to work through, with the PR's diff and the earlier reviews as context; a ref range built from the file's commits would pull base-branch churn back in. Every review that reaches this step runs one — trivial diffs included; **Review**'s depth-scaling sets how deep the pass goes, never whether it happens. It's a structured second pass — correctness and cost angles, then a verify pass — that returns findings rather than posting anything, and it supplements **Review**'s manual checks rather than replacing them.
 
 Scale its depth to how core the change is:
 
