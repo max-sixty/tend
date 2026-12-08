@@ -13,7 +13,7 @@ Resolve conflicts on bot PRs, review recent commits, continue unfinished work an
 
 - Load `/tend-ci-runner:run-tend` first, including its repo-specific overlay.
 - Load `/tend-ci-runner:post-to-github`, `/tend-ci-runner:open-pr`, `/tend-ci-runner:push-commits`, and `/tend-ci-runner:monitor-ci` before Step 1; this sweep posts, opens PRs, pushes, and polls CI.
-- Load `/tend-ci-runner:resolve-conflicts` before Step 3 and `/tend-ci-runner:fix-a-bug` before fixing a finding in Step 8.
+- Load `/tend-ci-runner:resolve-conflicts` before Step 3, `/tend-ci-runner:triage` and `/tend-ci-runner:notifications` before Step 5, and `/tend-ci-runner:fix-a-bug` before fixing a finding in Step 8.
 
 ## Step 1: Verify bot PAT scopes
 
@@ -146,7 +146,7 @@ Review the PRs above per `/tend-ci-runner:review`.
 
 ### Resolved issues
 
-The bot's own open issues, which include the transient reports the close rule below targets, and this run's seventh of the rest, so every issue is checked at least every seventh run however many are open. CI causes and reports are left out, since **Unfinished work** above closes them under their own rules:
+The bot's own open issues and this run's seventh of the rest, so every issue is checked at least every seventh run however many are open. CI causes and reports are left out, since **Unfinished work** above closes them under their own rules:
 
 ```bash
 BUCKET=$(( GITHUB_RUN_NUMBER % 7 ))
@@ -156,15 +156,10 @@ gh api --paginate "repos/{owner}/{repo}/issues?state=open&per_page=100" \
       and (.user.login == \"$BOT_NAME\" or .number % 7 == $BUCKET)) | {number, title}"
 ```
 
-For each of these issues, check whether recent commits or the current codebase state already resolve it. If resolved, comment with the evidence (commits, CI runs, or code state that resolves the issue) per `/tend-ci-runner:post-to-github`. Close the issue with `gh issue close` when:
+For each of these issues, check whether recent commits or the current codebase state already resolve it, and close each one that **Reconcile existing work** in `/tend-ci-runner:triage` finds resolved. Leave out trackers whose closing is itself a signal rather than a record of resolution:
 
-- The bot opened the issue itself to report a transient condition (e.g., a "Nightly tests failed" report from a prior run) and the condition has clearly resolved — the fix PR is merged and the relevant CI on `main` is passing. Skip this case where closing the issue is itself a signal rather than a record of resolution:
-  - a body containing "Do not close manually" — recurring trackers with their own lifecycle.
-  - the `tend-outage` label; `review-runs` closes these once it has read their rows.
-  - the `tend-rate-limit` label; use its recovery rule below.
-- The repo's instructions (e.g., `running-tend` skill) explicitly authorize closing issues.
-
-Otherwise, leave it open for a maintainer to close.
+- the `tend-outage` label — `review-runs` closes these once it has read their rows.
+- the `tend-rate-limit` label — use the recovery rule below.
 
 For a `tend-rate-limit` tracker, reconcile blocked work through **Recover issue work** in `/tend-ci-runner:notifications`. Close it with the recovery evidence only when an agent's issue or PR creation succeeded through the proxy after the latest refusal, and the blocked work is resolved or accounted for on existing issues or PRs with current owners or recovery dispositions. An elapsed retry time, UTC rollover and trusted runner reports do not establish restored agent creation; restored creation alone does not settle missed work. A bot close records recovery and grants no capacity. Leave a still-exhausted or unreconciled tracker open.
 
