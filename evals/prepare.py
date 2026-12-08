@@ -220,6 +220,8 @@ def provider(harness: str, arm: str) -> dict:
         "config": {
             "prepared": prepared,
             "model": "claude-opus-5-5",
+            # The effort Tend's Claude workflows run at when a repository sets none.
+            "effort": "medium",
             "apiKeyRequired": False,
             "persist_session": False,
             "setting_sources": [],
@@ -283,9 +285,6 @@ def prepare(harness: str = "codex") -> None:
         kind = source["kind"]
         if kind not in {"focused", "trajectory"}:
             raise ValueError(f"Unknown case kind: {kind}")
-        if kind == "trajectory" and harness == "claude":
-            print(f"Excluded {case.name}: trajectory recording requires Codex")
-            continue
         test = YAML_IO.load((case / "case.yaml").read_text())
         for arm, settings in zip(arms, providers, strict=True):
             destination = PREPARED / arm / case.name

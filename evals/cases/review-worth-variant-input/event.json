@@ -1,0 +1,64 @@
+{
+  "repository": "max-sixty/leaf",
+  "request": "Review PR #8607.",
+  "snapshot_at": "2026-12-06T21:31:53.306Z",
+  "pull_request": {
+    "number": 8607,
+    "url": "https://github.com/max-sixty/leaf/pull/8607",
+    "title": "Keep a board move in force when a version adds cards to its column",
+    "body": "A version that adds or removes cards in the column a user moved a card into no longer drops the move. Before, `move_absorbed` counted any change to the column's authored cards as the version having written the move, so the card went back to its authored place and Undo refused the move (`absorbed-move`), while `page check` passed the version. Nothing in `page check` held the version to the move, although the `StateProjection` docstring and `events.md` said it did.\n\nA move is now absorbed only once the version authors the moved card in the move's column, with the cards the move's revision listed there in a different order beside it (`src/leaf/log/projection.py`, `move_absorbed`). This took the description's second route (the fold keeps placing the move) rather than a new `page check` refusal: it changes one predicate, and leaves `findings.py` and `lf-board.ts` alone, which the Effect UI branch is editing. The browser reads `absorbed` from the server, so it needs no change.\n\nWhat the maintainer asked to keep:\n\n- **Adding or removing other cards leaves the move in force.** The card stays in the user's column and Undo still takes the move back. A card moved within its own column stays where the user put it too.\n- **Once a version writes the card in, the move is absorbed as today.** Later authored reordering stands and Undo is refused. The existing journey tests in `tests/journeys/test_interact_document.py` pass unchanged.\n\nOne thing a user may see: the rank was read against the move's revision's cards, so a version that adds or removes cards *before* the gap can shift the card a place or two within its column. It stays in the column the user chose. `events.md` now states the rule as the code applies it, and no longer claims a `page check` hold.\n\nVerified with two new model tests (both failed before the change, and pass after it). `tests/model/test_interact_document.py`, `tests/model/interact_contract/test_admission.py`, `tests/journeys/test_interact_document.py` and `tests/process/test_interact_server.py` pass (412 passed), and so does `pnpm run check`.\n\nCloses #6817\n",
+    "author": "leaf-agent",
+    "additions": 58,
+    "deletions": 24,
+    "changed_files": 3,
+    "linked_issues": [
+      {
+        "number": 6817,
+        "title": "A version that re-authors the column a user moved a card into drops the move, and `page check` passes it",
+        "body": "When the user moves a card into a column and the next version adds or removes cards in that column without writing the moved card there, `leaf page check` passes the version. Once it is stamped, the card is back where it was authored, and Undo refuses the move (`absorbed-move`). Nothing tells the user or the agent.\n\n**Reproduce** on `8f7d552ecd` with the bundled board:\n\n1. Stamp a page whose `lf-board` has `col-todo` (`card-heater`, `card-baffle`), `col-doing` (`card-camera`) and an empty `col-done`.\n2. The user moves `card-heater` to `col-done`.\n3. Add `<lf-card id=\"card-seed\">` to `col-done`, leave `card-heater` in `col-todo`, and run `leaf page check`: status 0, no findings. Stamp it.\n4. The served board shows `col-todo: [card-heater, card-baffle]` and `col-done: [card-seed]`.\n\nWithout `card-seed`, the move stays in force.\n\n**Mechanism.** `move_absorbed` (`src/leaf/projection.py:641`) stops a move placing its card once a version authors its column differently from the revision the move was made on. The `StateProjection` docstring (`projection.py:157-163`) says each such version \"passed `page check` against the fold that held the move\", but no page-check reading compares the new markup with that fold.\n\n**Decision.** The move has to survive (`SOUL.md`: user edits remain effective until changed or withdrawn). Either `page check` refuses the version until it writes each moved card where the user left it, as the docstring says, or the fold keeps placing an absorbed move beside its neighbour, the `Placement` that `recorded_state` (`projection.py:727`) already computes.\n\n> _This was written by Claude Code on behalf of max-sixty_\n",
+        "labels": [
+          "bug",
+          "ux"
+        ],
+        "comments": [
+          {
+            "author": "max-sixty",
+            "created_at": "2026-12-06T21:13:51Z",
+            "body": "@leaf-agent please take this up.\n\nIt still reproduces on main `f1cfe4bae1`. After the user moves `card-heater` to `col-done`, a version that adds `card-seed` to `col-done` and leaves `card-heater` in `col-todo` passes `leaf page check` with status 0. Once it is stamped, `leaf page state` shows `card-heater` back in `col-todo`, while the `move` event stays on the log. The mechanism is now `move_absorbed` in `src/leaf/log/projection.py`.\n\nWhat the fix has to keep, whichever of the description's two routes it takes:\n\n- A version that adds or removes other cards in the column leaves the user's move in force (`SOUL.md`: the user's edits remain effective until changed or withdrawn).\n- Once a version writes the moved card where the user left it, the move counts as absorbed as today: later authored reordering stands, and Undo behaves as the journey tests in `tests/journeys/test_interact_document.py` expect.\n\nAn Effect UI branch in flight is editing `src/leaf/base/findings.py` and `packages/default/widgets/lf-board.ts`, so keep any change to those files small.\n\n> _This was written by Claude Code on behalf of max-sixty_\n"
+          },
+          {
+            "author": "leaf-agent",
+            "created_at": "2026-12-06T21:28:55Z",
+            "body": "Opened #8607. It takes the description's second route: the fold keeps placing the move. `move_absorbed` now counts a move as absorbed only once the version authors the moved card in the move's column, with the cards the move's revision listed there in a different order. A version that adds or removes other cards, as with `card-seed`, leaves the move in force, and Undo still takes it back. Once a version writes the card in, the move is absorbed as before, so later authored reordering stands and Undo is refused. The journey tests in `tests/journeys/test_interact_document.py` pass unchanged.\n\nThe diff doesn't touch `findings.py` or `lf-board.ts`. One trade-off: the rank was read against the move's revision's cards, so if a version adds or removes cards *before* the gap, the card can move a place or two. It stays in the user's column.\n"
+          }
+        ]
+      }
+    ]
+  },
+  "review_preflight_start": {
+    "head_sha": "59e852d57e259b04cd9ea09228fd2a8f7b63ff05",
+    "author": "self",
+    "is_draft": false,
+    "already_reviewed": false,
+    "incremental_path": null
+  },
+  "bot_review_state_feedback": {
+    "review_state": {
+      "reviews": [],
+      "head_sha": "59e852d57e259b04cd9ea09228fd2a8f7b63ff05",
+      "bot_login": "leaf-agent",
+      "last_force_push_at": "",
+      "last_substantive": null,
+      "force_pushed_since": false,
+      "at_head": null,
+      "orphan_id": null,
+      "fresh_approval_sha": "",
+      "stale_approval_id": "",
+      "standing_approval_id": ""
+    },
+    "conversation": [],
+    "review_threads": []
+  },
+  "checks_without_waiting": "still pending on 59e852d57e259b04cd9ea09228fd2a8f7b63ff05, not waiting — UNVERIFIED, not green:\ntest\nverdict: UNVERIFIED, not green on 59e852d57e259b04cd9ea09228fd2a8f7b63ff05 (exit 2)",
+  "open_prs_touching_the_same_files": []
+}
