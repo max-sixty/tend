@@ -6,6 +6,18 @@ published verbatim as that version's GitHub Release notes
 0.1.1 predate this changelog; see the compare views at
 https://github.com/max-sixty/tend/compare for their history.
 
+## 0.3.33
+
+### Improved
+
+- Bundled posting skills (`post-to-github`, `open-pr`, and `review`'s `references/inline-comments.md`) support attaching images and video on GitHub issues, pull requests, PR reviews, and inline review replies via `gh ... --attach` and `gh api` uploads to `uploads.github.com/user-attachments/assets`, using captures already on hand or produced by tooling available in the environment. `open-pr` switches PR description edits from `gh api -X PATCH` to `gh pr edit`, and `docs/security-model.md` notes that uploaded attachments have no delete endpoint. ([#1823](https://github.com/max-sixty/tend/pull/1823))
+
+### Fixed
+
+- `tend runtime mark-notification-read` and `notifications-check` share a new GraphQL `subject_activity` reader so `tend-notifications` marks threads read when the only activity since an event run started was the bot's own review or reply, or when a closed or merged subject has no activity from others after the bot's last action. Read errors and truncated connections fail open and keep the thread unread. ([#1822](https://github.com/max-sixty/tend/pull/1822))
+- Nightly **Resolved issues** routes closure decisions through **Reconcile existing work** in `/tend-ci-runner:triage`, closing issues verified resolved on the default branch while still excluding `tend-outage` and `tend-rate-limit` trackers. ([#1817](https://github.com/max-sixty/tend/pull/1817))
+- `tend runtime workflow-steps reaction` uses `_common.gh_paginated` and `_common.actor_login`, so a malformed response page emits a warning rather than failing the step with `TypeError`. ([#1818](https://github.com/max-sixty/tend/pull/1818))
+
 ## 0.3.32
 
 ### Fixed
