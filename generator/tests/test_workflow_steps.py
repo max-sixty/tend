@@ -101,6 +101,23 @@ def test_reaction_api_failure_does_not_fail_the_work(
     assert "::warning::" in capsys.readouterr().out
 
 
+def test_reaction_removal_warns_on_a_malformed_listing(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # A GitHub blip can answer 200 with an error object where a page belongs.
+    monkeypatch.setenv("REPO", "owner/repo")
+    monkeypatch.setenv("TARGET", "issues/12")
+    monkeypatch.setenv("BOT_NAME", "the-bot")
+
+    def gh(*args: str, **kwargs: object) -> str:
+        assert args[1] == "--paginate", "nothing may be deleted"
+        return json.dumps([{"message": "Server Error"}])
+
+    monkeypatch.setattr(_common, "gh", gh)
+    assert workflow_steps.reaction(remove=True) == 0
+    assert "::warning::" in capsys.readouterr().out
+
+
 def test_installed_workflow_cli(
     installed_runtime: tuple[Path, Path], output: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
