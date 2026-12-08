@@ -35,20 +35,13 @@ def reaction(*, remove: bool) -> int:
     try:
         if remove:
             bot = _common.require_env("BOT_NAME")["BOT_NAME"]
-            pages = _common.gh_json(
-                "api", "--paginate", "--slurp", f"{endpoint}?content=eyes&per_page=100"
-            )
-            for page in pages:
-                for item in page:
-                    if item["user"]["login"] == bot:
-                        _common.gh(
-                            "api",
-                            "-X",
-                            "DELETE",
-                            f"{endpoint}/{item['id']}",
-                            "--silent",
-                        )
-                        return 0
+            reactions = _common.gh_paginated(f"{endpoint}?content=eyes&per_page=100")
+            for item in reactions:
+                if _common.actor_login(item.get("user")) == bot:
+                    _common.gh(
+                        "api", "-X", "DELETE", f"{endpoint}/{item['id']}", "--silent"
+                    )
+                    return 0
         else:
             _common.gh("api", endpoint, "-f", "content=eyes", "--silent")
     except _common.GH_READ_FAILED:
