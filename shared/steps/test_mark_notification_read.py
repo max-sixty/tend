@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from tend.runtime.shared import mark_notification_read
 
-from _fakes import FakeGh
+from _fakes import FakeGh, graphql_subject
 
 REPO = "owner/repo"
 RUN_ID = "12345"
@@ -14,6 +14,9 @@ RUN_STARTED_AT = "2026-01-02T00:00:00Z"
 ISSUE_URL = f"https://api.github.com/repos/{REPO}/issues/7"
 SETTLED = "2026-01-01T00:00:00Z"
 INBOX = f"repos/{REPO}/notifications?per_page=50"
+PR_URL = f"https://api.github.com/repos/{REPO}/pulls/4"
+MID_RUN = "2026-01-02T00:05:00Z"
+BOT = "tend-bot"
 
 
 @pytest.fixture
@@ -144,35 +147,204 @@ def test_marks_the_events_thread_read(event: Path, fake_gh: FakeGh) -> None:
     assert ("api", "notifications/threads/999", "-X", "PATCH") in fake_gh.calls
 
 
-@pytest.mark.parametrize(
-    "updated_at",
-    [
-        pytest.param(RUN_STARTED_AT, id="at-the-start"),
-        pytest.param("2026-01-02T00:05:00Z", id="mid-run"),
-        pytest.param(None, id="unstamped"),
-    ],
-)
-def test_leaves_activity_that_does_not_predate_the_run(
-    event: Path, fake_gh: FakeGh, updated_at: str | None
-) -> None:
-    """Mid-run activity is what the next workflow run has to see.
+def _subject(fake_gh: FakeGh, response: object) -> None:
+    """Serve the bot's identity and the subject's activity read."""
+    fake_gh.respond("api", "user", with_={"login": BOT, "id": 1})
+    fake_gh.respond("api", "graphql", with_=response)
 
-    The comparison is made here: the API's `before` filter has returned
-    threads bumped after its cutoff.
-    """
+
+@pytest.fixture
+def pr_event(event: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A `pull_request_target` event for PR 4 at `head-sha`."""
+    event.write_text(
+        json.dumps({"pull_request": {"number": 4, "head": {"sha": "head-sha"}}})
+    )
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request_target")
+    return event
+
+
+def test_leaves_an_unstamped_thread_unread(event: Path, fake_gh: FakeGh) -> None:
+    """A thread of unknown age could hold mid-run activity, so it stays."""
     _run_metadata(fake_gh, RUN_STARTED_AT)
     fake_gh.respond(
         "api",
         "--paginate",
         "--slurp",
         INBOX,
-        with_=[
-            [{"id": "999", "subject": {"url": ISSUE_URL}, "updated_at": updated_at}]
-        ],
+        with_=[[{"id": "999", "subject": {"url": ISSUE_URL}, "updated_at": None}]],
     )
 
     assert mark_notification_read.main() == 0
     assert _patch_calls(fake_gh) == []
+
+
+@pytest.mark.parametrize("updated_at", [RUN_STARTED_AT, MID_RUN])
+@pytest.mark.parametrize(
+    "subject",
+    [
+        pytest.param(graphql_subject(comments=((BOT, MID_RUN),)), id="bot-reply"),
+        pytest.param(
+            graphql_subject(comments=(("maintainer", "2026-01-01T23:59:30Z"),)),
+            id="trigger-before-the-run",
+        ),
+    ],
+)
+def test_marks_a_thread_only_the_bot_touched_mid_run(
+    event: Path, fake_gh: FakeGh, updated_at: str, subject: object
+) -> None:
+    """The run's own reply bumps the thread past its start; that's no new work."""
+    _run_metadata(fake_gh, RUN_STARTED_AT)
+    _inbox(fake_gh, [("999", ISSUE_URL, updated_at)])
+    _subject(fake_gh, subject)
+
+    assert mark_notification_read.main() == 0
+    assert _patch_calls(fake_gh) == ["999"]
+
+
+@pytest.mark.parametrize(
+    "subject",
+    [
+        pytest.param(
+            graphql_subject(comments=(("maintainer", MID_RUN), (BOT, MID_RUN))),
+            id="human-comment",
+        ),
+        pytest.param(
+            graphql_subject(comments=(("maintainer", "2026-01-01T23:59:58Z"),)),
+            id="within-the-clock-skew-cushion",
+        ),
+        pytest.param(graphql_subject(edits=(("maintainer", MID_RUN),)), id="edit"),
+        pytest.param(
+            graphql_subject(events=(("ReopenedEvent", "maintainer", MID_RUN),)),
+            id="reopened",
+        ),
+        pytest.param(
+            graphql_subject(events=(("AssignedEvent", "maintainer", MID_RUN),)),
+            id="assigned",
+        ),
+        pytest.param(
+            graphql_subject(comments=((BOT, MID_RUN),), truncated=True),
+            id="truncated",
+        ),
+        pytest.param(1, id="unreadable"),
+        pytest.param({"errors": [{"message": "boom"}]}, id="graphql-error"),
+        pytest.param(
+            {"data": {"repository": {"issueOrPullRequest": None}}}, id="missing"
+        ),
+    ],
+)
+def test_leaves_a_thread_someone_else_touched_mid_run(
+    event: Path, fake_gh: FakeGh, subject: object
+) -> None:
+    """Mid-run activity by anyone else is what the next workflow run must see."""
+    _run_metadata(fake_gh, RUN_STARTED_AT)
+    _inbox(fake_gh, [("999", ISSUE_URL, MID_RUN)])
+    _subject(fake_gh, subject)
+
+    assert mark_notification_read.main() == 0
+    assert _patch_calls(fake_gh) == []
+
+
+def test_marks_a_pr_whose_only_mid_run_activity_is_the_bots_review(
+    pr_event: Path, fake_gh: FakeGh
+) -> None:
+    """A review run's own review bumps the PR thread; nothing is left to do."""
+    _run_metadata(fake_gh, RUN_STARTED_AT)
+    _inbox(fake_gh, [("999", PR_URL, MID_RUN)])
+    _subject(
+        fake_gh,
+        graphql_subject(
+            pull=True,
+            reviews=(
+                ("maintainer", "2026-01-01T12:00:00Z", "", "old"),
+                (BOT, MID_RUN, "Looks good.", "head-sha"),
+            ),
+            threads=(((BOT, MID_RUN),),),
+        ),
+    )
+
+    assert mark_notification_read.main() == 0
+    assert _patch_calls(fake_gh) == ["999"]
+
+
+@pytest.mark.parametrize(
+    "subject",
+    [
+        pytest.param(
+            graphql_subject(
+                pull=True,
+                reviews=((BOT, MID_RUN, "Looks good.", "head-sha"),),
+                threads=(((BOT, MID_RUN), ("maintainer", MID_RUN)),),
+            ),
+            id="inline-reply",
+        ),
+        pytest.param(
+            graphql_subject(
+                pull=True, reviews=(("maintainer", MID_RUN, "Please fix", "head-sha"),)
+            ),
+            id="human-review",
+        ),
+        pytest.param(
+            graphql_subject(
+                pull=True,
+                events=(("ReviewRequestedEvent", "maintainer", MID_RUN),),
+            ),
+            id="review-requested",
+        ),
+        pytest.param(
+            graphql_subject(
+                pull=True,
+                head="pushed-mid-run",
+                reviews=((BOT, MID_RUN, "Looks good.", "head-sha"),),
+            ),
+            id="head-moved",
+        ),
+        pytest.param(
+            graphql_subject(
+                pull=True,
+                author=BOT,
+                reviews=((BOT, MID_RUN, "Looks good.", "head-sha"),),
+            ),
+            id="open-bot-pr",
+        ),
+    ],
+)
+def test_leaves_a_pr_with_work_since_the_run_started(
+    pr_event: Path, fake_gh: FakeGh, subject: object
+) -> None:
+    _run_metadata(fake_gh, RUN_STARTED_AT)
+    _inbox(fake_gh, [("999", PR_URL, MID_RUN)])
+    _subject(fake_gh, subject)
+
+    assert mark_notification_read.main() == 0
+    assert _patch_calls(fake_gh) == []
+
+
+def test_marks_a_pr_whose_moved_head_the_run_reviewed(
+    pr_event: Path, fake_gh: FakeGh
+) -> None:
+    """A push before the review posted is covered when the review is at it."""
+    _run_metadata(fake_gh, RUN_STARTED_AT)
+    _inbox(fake_gh, [("999", PR_URL, MID_RUN)])
+    _subject(
+        fake_gh,
+        graphql_subject(
+            pull=True,
+            head="pushed-mid-run",
+            reviews=((BOT, MID_RUN, "Looks good.", "pushed-mid-run"),),
+        ),
+    )
+
+    assert mark_notification_read.main() == 0
+    assert _patch_calls(fake_gh) == ["999"]
+
+
+def test_a_settled_thread_needs_no_subject_read(event: Path, fake_gh: FakeGh) -> None:
+    """The fast path: nothing touched the thread since the run started."""
+    _run_metadata(fake_gh, RUN_STARTED_AT)
+    _inbox(fake_gh, [("999", ISSUE_URL, SETTLED)])
+
+    assert mark_notification_read.main() == 0
+    assert fake_gh.called("api", "graphql") == []
 
 
 def test_finds_the_thread_past_the_first_page(event: Path, fake_gh: FakeGh) -> None:

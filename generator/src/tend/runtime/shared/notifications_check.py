@@ -9,7 +9,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from tend.runtime.ci import active_subject_runs
-from tend.runtime.shared import _common
+from tend.runtime.shared import _common, subject_activity
 
 GRAPHQL_QUERY = """
 query($q: String!) {
@@ -49,8 +49,8 @@ def _subject(notification: object, repo: str) -> tuple[str, str, int] | None:
     return url, str(subject.get("title") or ""), int(tail)
 
 
-def _unowned(repo: str, notifications: list[Any], now: datetime) -> int:
-    """Count notifications no dedicated Tend run still holds.
+def _unowned(repo: str, notifications: list[Any], now: datetime) -> list[Any]:
+    """The notifications no dedicated Tend run still holds.
 
     A session defers a subject that `active-subject-runs` lists, so booting one
     for it while a long review or triage runs only pays for that deferral. The
@@ -59,13 +59,13 @@ def _unowned(repo: str, notifications: list[Any], now: datetime) -> int:
     """
     subjects = [_subject(notification, repo) for notification in notifications]
     if not any(subjects):
-        return len(notifications)
+        return notifications
     try:
         runs = active_subject_runs.fetch_active_runs(repo)
         job_subjects = active_subject_runs.fetch_job_subjects(repo, runs)
     except (*_common.GH_READ_FAILED, KeyError, TypeError, ValueError):
         print("::warning::active run listing failed; counting every notification")
-        return len(notifications)
+        return notifications
     own_run_id = int(os.environ.get("GITHUB_RUN_ID") or 0)
 
     def held(url: str, title: str, number: int) -> bool:
@@ -91,7 +91,64 @@ def _unowned(repo: str, notifications: list[Any], now: datetime) -> int:
             return False
         return owned(str(live))
 
-    return sum(subject is None or not held(*subject) for subject in subjects)
+    return [
+        notification
+        for notification, subject in zip(notifications, subjects, strict=True)
+        if subject is None or not held(*subject)
+    ]
+
+
+def closed_without_reply(
+    activity: subject_activity.Activity, bot: str, reason: object
+) -> bool:
+    """Whether a closed subject was left with nothing after the bot's last word.
+
+    A subject the bot opened or acted on qualifies when no one else commented,
+    reviewed or edited after the bot's last action: a silent merge or close. A
+    subject the bot never acted on qualifies only through a plain subscription
+    and only when no one but its author's opening post is on it. Timeline
+    events don't count here; reopening makes the subject open again.
+    """
+    if activity.state not in ("CLOSED", "MERGED"):
+        return False
+    last = activity.bot_last_action(bot)
+    if last is None:
+        return reason == "subscribed" and not activity.by_others(bot, "", events=False)
+    return not activity.by_others(bot, last, events=False)
+
+
+def _settled(repo: str, bot: str | None, notifications: list[Any]) -> int:
+    """Mark closed subjects with nothing after the bot's last word read.
+
+    Returns how many notifications remain work. A subject this can't read, an
+    open one, another repository's, and a thread whose mark fails all count.
+    """
+    if bot is None:
+        return len(notifications)
+    remaining = 0
+    for notification in notifications:
+        subject = _subject(notification, repo)
+        try:
+            if subject is None or not closed_without_reply(
+                subject_activity.read(repo, subject[2]), bot, notification.get("reason")
+            ):
+                remaining += 1
+                continue
+            _common.gh(
+                "api",
+                f"notifications/threads/{notification['id']}",
+                "-X",
+                "PATCH",
+                "--silent",
+                quiet=True,
+            )
+        except subject_activity.UNREADABLE:
+            remaining += 1
+            continue
+        print(
+            f"Marked {subject[0]} read: closed with nothing after the bot's last action"
+        )
+    return remaining
 
 
 def _is_deferred(pr: dict[str, Any], bot: str) -> bool:
@@ -106,11 +163,21 @@ def _is_deferred(pr: dict[str, Any], bot: str) -> bool:
     )
 
 
-def _conflicts(repo: str) -> int:
+def _bot() -> str | None:
     try:
         bot = _common.gh("api", "user", "--jq", ".login", quiet=True).strip()
-        if not bot:
-            raise ValueError("authenticated GitHub login was empty")
+    except subprocess.CalledProcessError:
+        bot = ""
+    if not bot:
+        print("::warning::could not read the bot's login; retrying next cycle")
+        return None
+    return bot
+
+
+def _conflicts(repo: str, bot: str | None) -> int:
+    try:
+        if bot is None:
+            raise ValueError("authenticated GitHub login was unreadable")
         response = _common.gh_json(
             "api",
             "graphql",
@@ -174,11 +241,13 @@ def main(*, now: datetime | None = None) -> int:
         print("::warning::could not enable repository watching; retrying next cycle")
 
     notifications = _notifications(cutoff)
-    count = _unowned(repo, notifications, now) if notifications else 0
-    if owned := len(notifications) - count:
+    bot = _bot()
+    unowned = _unowned(repo, notifications, now) if notifications else []
+    if owned := len(notifications) - len(unowned):
         print(f"{owned} notification(s) held by a running Tend workflow")
+    count = _settled(repo, bot, unowned)
     _output("count", count)
-    conflict_count = _conflicts(repo)
+    conflict_count = _conflicts(repo, bot)
     _output("conflict_count", conflict_count)
 
     if count == 0 and conflict_count == 0:
