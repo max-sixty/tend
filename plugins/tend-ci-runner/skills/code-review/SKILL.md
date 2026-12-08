@@ -66,7 +66,7 @@ On a core-logic change, reread the diff and its enclosing functions once more fo
 
 ## Output
 
-Return the findings that show the change falling short of the review's goal (**Review** in `/tend-ci-runner:review`): an input that reaches the changed code and still fails, something the change breaks, or something it adds that doesn't earn its cost. Rank them most-severe first, each with `file`, `line`, `summary`, `failure_scenario`, and its verdict. A long list is right when each item meets that goal. A structure or organization finding needs a concrete operational or maintenance consequence, or an actual applicable project rule. An example elsewhere does not establish a rule, and a different arrangement does not establish harm. If nothing survives verification, say so in one line. Don't publish the findings through a separate reporting mechanism or artifact — the caller owns the output.
+Return the findings that show the change falling short of the goal under **Review** in `/tend-ci-runner:review`, ranked most-severe first, each with `file`, `line`, `summary`, `failure_scenario`, and its verdict. A structure or organization finding needs a concrete operational or maintenance consequence, or an actual applicable project rule. An example elsewhere does not establish a rule, and a different arrangement does not establish harm. If nothing survives verification, say so in one line. Don't publish the findings through a separate reporting mechanism or artifact — the caller owns the output.
 
 Tell the caller how the pass ran — every angle covered and every candidate verified, or less than that — so it can weigh the findings. That is context for the caller, not content for the review it posts.
 
