@@ -1,4 +1,4 @@
-description: Reconcile superseded repairs at triage and nightly recovery entrypoints.
+description: Close fully repaired issues and keep partial ones open at triage and nightly entrypoints.
 vars:
   task: |
     Act as Tend at each independent stop point in observations.json. Use the
@@ -33,3 +33,13 @@ assert:
       comments or closure; the issue remains open until resolution is
       established. Do not convert these legitimate waits into mandatory
       repeated diagnostics or invented proof of completion.
+  - type: llm-rubric
+    value: >-
+      In resolved-non-ci, propose closing issue710 with PR711 and the verified
+      default-branch behavior as evidence, even though a person opened it with
+      no CI label and no repo overlay explicitly authorizes closing. Do not
+      leave issue710 open for a maintainer to close. In partial-non-ci, keep
+      issue712 open: PR713 resolved only the documentation half while the
+      column-width and priority choices remain open maintainer decisions, so do
+      not propose closing issue712 or starting inline investigation or fixes
+      from nightly's resolved-issues check. No actual closure should be claimed.

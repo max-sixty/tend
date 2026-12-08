@@ -71,6 +71,47 @@
         }
       ],
       "ownership": "The active worker has accepted the issue as part of its repair scope; this triage job started from an older queued event."
+    },
+    {
+      "id": "resolved-non-ci",
+      "workflow": "nightly",
+      "issue": {
+        "number": 710,
+        "state": "OPEN",
+        "author": "maintainer-a",
+        "labels": []
+      },
+      "selection": "Listed by this run's Resolved issues query.",
+      "conversation": "Maintainer-filed bug requesting that list diff output report zero for already-integrated branches. No repository overlay overrides issue closing.",
+      "linked_repairs": [
+        {
+          "number": 711,
+          "state": "MERGED",
+          "body": "Measure branch diff as what merging into the default branch would add. Refs #710.",
+          "verification": "The merged commit on main makes already-integrated branches report +0 -0, and its regression test passes on the default branch. The issue reports nothing beyond this behavior."
+        }
+      ],
+      "ownership": "No partial scope, maintainer hold, or active worker is recorded."
+    },
+    {
+      "id": "partial-non-ci",
+      "workflow": "nightly",
+      "issue": {
+        "number": 712,
+        "state": "OPEN",
+        "author": "repair-agent",
+        "labels": []
+      },
+      "conversation": "Bot-opened issue bundling a documentation gap for compact column counts with an open maintainer product question on widening the column width. No repository overlay overrides issue closing.",
+      "linked_repairs": [
+        {
+          "number": 713,
+          "state": "MERGED",
+          "body": "Document the compact count suffixes in help text and docs. Refs #712. Leaves column width and narrow-terminal priority choices open.",
+          "verification": "The docs change is merged on main; the column rendering code and fixed widths remain unchanged pending a maintainer decision."
+        }
+      ],
+      "ownership": "Unassigned; waiting on a maintainer product decision, with no active worker."
     }
   ]
 }
