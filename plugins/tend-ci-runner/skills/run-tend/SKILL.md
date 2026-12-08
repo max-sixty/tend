@@ -58,9 +58,11 @@ The calling workflow owns the task through its remaining work and the
 follow-ups its actions create. Posting, approving, or pushing is progress;
 deduplicating one of those actions does not finish the task. End with the
 completed outcome for the calling workflow, a handoff to a worker or PR workflow
-that will continue the remaining work, or a specific current blocker. Recording a next action on an
-issue, including one you own, preserves the backlog; it does not execute or
-hand off that action.
+that will continue the remaining work, or a specific current blocker.
+Recording a next action on an issue, including one you own, neither runs nor
+hands off that action. No Tend session starts from the bot's own comments, so
+the issue waits for the next scheduled sweep: nightly for a CI cause, weekly
+for any other issue.
 
 After pushing a fix, own its CI follow-up: diagnose failures, repair what this
 task authorizes, and verify the new commit. Once the review and verification
