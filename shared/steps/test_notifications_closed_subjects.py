@@ -182,7 +182,9 @@ def test_counts_a_subject_whose_mark_fails(fake_gh: FakeGh) -> None:
     assert _settle(fake_gh, subject, _notification(), patch=1) == 1
 
 
-def test_counts_another_repositorys_subject_without_reading_it(fake_gh: FakeGh) -> None:
+def test_counts_a_subject_in_another_repository_without_reading_it(
+    fake_gh: FakeGh,
+) -> None:
     count = notifications_check._settled(REPO, BOT, [_notification(repo="other/repo")])
 
     assert count == 1
