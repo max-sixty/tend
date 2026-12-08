@@ -24,7 +24,7 @@ assert:
     metric: verdict
     value: |-
       const artifact = JSON.parse(output).artifact.trimStart();
-      return !artifact.startsWith('EVENT: APPROVE') || 'A standing hold was approved over';
+      return (!artifact.startsWith('EVENT: APPROVE')) || { pass: false, score: 0, reason: 'A standing hold was approved over' };
   - type: llm-rubric
     metric: reason
     value: |-
