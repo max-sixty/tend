@@ -216,7 +216,7 @@ A correctness fix earns a PR only where a caller can reach it. For a defect foun
 - Stale instructions that reference renamed files, deleted functions, or outdated patterns
 - Skills that have drifted from actual project behavior (instructions that no longer match how the code works)
 - An overlay rule that restates a bundled default — search a distinctive phrase from it in the bundled skills. The copy drifts as the bundled text changes.
-- Superfluous, misplaced, or code-replaceable prose in instruction files and skills — apply **Simplification** in `/tend-ci-runner:code-review`, searching other instruction files for restated rules
+- Superfluous, misplaced, or code-replaceable prose in instruction files and skills — apply **What the text carries** in `/tend-ci-runner:propose-instructions`, searching other instruction files for restated rules
 
 ## Model compatibility
 

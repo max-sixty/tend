@@ -159,8 +159,11 @@ uv run pytest evals/test_prepare.py
 npm --prefix evals test
 ```
 
-The optional Claude comparison supports focused cases only; preparation
-explicitly excludes trajectory cases:
+The optional Claude comparison runs focused and trajectory cases on Opus. A
+trajectory attempt works in its own copy of the workspace, with Bash in Claude
+Code's sandbox and no network, and a case with repository instructions loads
+the checkout's own skills and `CLAUDE.md`, as Tend's Claude workflows do. A
+case's `configure(workspace)` applies to Codex attempts only:
 
 ```bash
 uv run python evals/prepare.py --harness claude

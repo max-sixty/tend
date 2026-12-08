@@ -1,0 +1,64 @@
+{
+  "repository": "max-sixty/leaf",
+  "request": "Review PR #8612.",
+  "snapshot_at": "2026-12-06T21:39:13.062Z",
+  "pull_request": {
+    "number": 8612,
+    "url": "https://github.com/max-sixty/leaf/pull/8612",
+    "title": "Keep On Me's By place groups and the m walk in page order",
+    "body": "On Me's By place grouping put every item under one heading into a single group, and placed that group where its first item stands. On a page with questions under the title on both sides of a headed section, both top-level questions landed in one group above the section, so the panel list and `m` went one, four, two, three (#6701). Now a By place group is a run of consecutive items under the same heading, in page order. A part the page comes back to gets a second group below the section, and the list and the walk go one, two, three, four. By kind and By &lt;agent&gt; are unchanged, and the fix stays in `queue-walk.ts` as the maintainer asked, leaving `placement.ts` alone.\n\n**What the user sees differently:** on such a page the On Me list shows the band for the returned-to part twice: `Returning · Umbrella · Returning` on the test page, where before it showed `Returning · Umbrella`. Pages whose items under each heading stand together look the same.\n\nGroup keys are now strings, built in `queue-walk.ts` from the heading's id and how many earlier runs that heading has. A group that arrives above another leaves the other's key alone, so the browser's scroll anchoring still holds the card the user is reading (`test_an_item_arriving_above_takes_its_walk_place_and_moves_no_card_read` caught a run-index key that broke this). `queue-controller.ts`'s Element-to-string key mapping goes.\n\n**Verification:** the new `test_by_place_on_me_and_the_m_walk_go_down_the_page` uses the issue's page shape. It failed on the base, where the bands read `Returning · Umbrella`, and passes with the fix. `tests/browser/widgets/test_on_panel.py` and `tests/browser/navigation/test_obligation_walk.py` pass (66 tests), as do `pnpm run check` and `tests/runtime/queue-summary.test.mjs`.\n\nCloses #6701\n",
+    "author": "leaf-agent",
+    "additions": 122,
+    "deletions": 31,
+    "changed_files": 5,
+    "linked_issues": [
+      {
+        "number": 6701,
+        "title": "The On Me key steps in page order on a page whose questions stand both under no heading and inside a headed section",
+        "body": "With On Me grouped By place, the default, `m` visits every question that stands under no heading before any question inside a headed section, so on a page that mixes the two it jumps down the page and back up. `skills/leaf/references/conversation-loop.md` tells authors \"The user presses `m` to step through On Me in page order\", and `leaf page state` lists the same obligations in page order.\n\n**Reproduce.** Serve the page below, which has four questions: one at the top level, two inside a section with its own heading, and one more at the top level. From the top of the page, press `m` four times. `leaf page check --render` shows the same four stops in its `obligation-N` screens.\n\n- Expected: questions one, two, three, four.\n- Actual: one, four, two, three.\n\nReproduced on `1635f365503e`; the modules below are unchanged on `0b4255d497`.\n\n**Mechanism (read from the code, not stepped through).** `onMeGroups` in `browser/runtime/queue-walk.js` seats each group where its first item comes in page order and walks one whole group before the next. By place takes each item's group from `partOver` (`browser/runtime/thread/placement.js`), which places a question in the part around it, so a question's own heading doesn't head it. Questions one and four therefore share the group \"The whole page\", which is seated at question one and holds an item on each side of the section.\n\nThe `queue-walk.js` header says a step \"under By kind or By <agent> may not be the nearest one below\", which reads as By place promising the nearest one below. Either the walk or the reference's \"page order\" should change; the list and the walk share one order by design, so a fix to the walk is a fix to how By place groups what stands under no heading.\n\n<details>\n<summary>The page</summary>\n\n```html\n<!doctype html>\n<html lang=\"en\">\n  <head>\n    <title>On Me order with nested sections</title>\n    <meta name=\"description\" content=\"Four questions, two of them inside a headed section.\" />\n  </head>\n  <body>\n    <main class=\"layout-column\">\n      <h1 id=\"title\">On Me order with nested sections</h1>\n      <lf-group id=\"first\" label=\"Question one, at the top level?\">\n        <h2>Question one, at the top level?</h2>\n        <lf-options id=\"q1\">\n          <lf-option id=\"q1-a\" label=\"Yes to one\"><strong>Yes to one</strong></lf-option>\n          <lf-option id=\"q1-b\" label=\"No to one\"><strong>No to one</strong></lf-option>\n        </lf-options>\n      </lf-group>\n      <section id=\"umbrella\">\n        <h2>An umbrella section holding two questions</h2>\n        <p>Its questions sit one level down.</p>\n        <lf-group id=\"second\" label=\"Question two, nested?\">\n          <h3>Question two, nested?</h3>\n          <lf-options id=\"q2\">\n            <lf-option id=\"q2-a\" label=\"Yes to two\"><strong>Yes to two</strong></lf-option>\n            <lf-option id=\"q2-b\" label=\"No to two\"><strong>No to two</strong></lf-option>\n          </lf-options>\n        </lf-group>\n        <lf-group id=\"third\" label=\"Question three, nested?\">\n          <h3>Question three, nested?</h3>\n          <lf-options id=\"q3\">\n            <lf-option id=\"q3-a\" label=\"Yes to three\"><strong>Yes to three</strong></lf-option>\n            <lf-option id=\"q3-b\" label=\"No to three\"><strong>No to three</strong></lf-option>\n          </lf-options>\n        </lf-group>\n      </section>\n      <lf-group id=\"fourth\" label=\"Question four, at the top level?\">\n        <h2>Question four, at the top level?</h2>\n        <lf-options id=\"q4\">\n          <lf-option id=\"q4-a\" label=\"Yes to four\"><strong>Yes to four</strong></lf-option>\n          <lf-option id=\"q4-b\" label=\"No to four\"><strong>No to four</strong></lf-option>\n        </lf-options>\n      </lf-group>\n    </main>\n  </body>\n</html>\n```\n\n</details>\n\n> _This was written by Claude Code on behalf of max-sixty_\n",
+        "labels": [
+          "bug",
+          "ux"
+        ],
+        "comments": [
+          {
+            "author": "max-sixty",
+            "created_at": "2026-12-06T21:14:02Z",
+            "body": "@leaf-agent please take this up.\n\nIt still reproduces on main `f1cfe4bae1` in Chromium: on the description's four-question page, four presses of `m` from the top focus the first, fourth, second and third questions. The walk is now `groupsOf` and `onMeGroupsWith` in `browser/runtime/panel/queue-walk.ts`, and the grouping comes from `partOver` in `browser/runtime/records/thread/placement.ts`.\n\nRepair By place and keep By kind and By agent as they are. The On Me rows in the panel, `m` and Shift+`m` have to follow one order, so the next item a key reaches is the next row the panel shows. The Effect UI branch in flight is editing `placement.ts`, so prefer a fix in `queue-walk.ts`.\n\n> _This was written by Claude Code on behalf of max-sixty_\n"
+          },
+          {
+            "author": "leaf-agent",
+            "created_at": "2026-12-06T21:35:40Z",
+            "body": "Fixed in #8612, with the change only in `queue-walk.ts`. By place now groups consecutive items that stand under the same heading, in page order. On the description's page the list and `m` go one, two, three, four, and the page title's band appears twice: once above the umbrella section and once below it. By kind and By &lt;agent&gt; are unchanged. A regression test on that page shape failed before the fix and passes with it.\n"
+          }
+        ]
+      }
+    ]
+  },
+  "review_preflight_start": {
+    "head_sha": "c5da2960c7f7cf8d44ff2866d81611817bec506c",
+    "author": "self",
+    "is_draft": false,
+    "already_reviewed": false,
+    "incremental_path": null
+  },
+  "bot_review_state_feedback": {
+    "review_state": {
+      "reviews": [],
+      "head_sha": "c5da2960c7f7cf8d44ff2866d81611817bec506c",
+      "bot_login": "leaf-agent",
+      "last_force_push_at": "",
+      "last_substantive": null,
+      "force_pushed_since": false,
+      "at_head": null,
+      "orphan_id": null,
+      "fresh_approval_sha": "",
+      "stale_approval_id": "",
+      "standing_approval_id": ""
+    },
+    "conversation": [],
+    "review_threads": []
+  },
+  "checks_without_waiting": "still pending on c5da2960c7f7cf8d44ff2866d81611817bec506c, not waiting — UNVERIFIED, not green:\ntest\nverdict: UNVERIFIED, not green on c5da2960c7f7cf8d44ff2866d81611817bec506c (exit 2)",
+  "open_prs_touching_the_same_files": []
+}

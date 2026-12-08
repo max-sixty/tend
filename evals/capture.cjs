@@ -2,8 +2,11 @@
  * Only Write is exposed, so the last write is the final artifact. Promptfoo
  * removes its temporary directory before transforms; tool inputs retain the
  * literal file bytes. A missing or failed write is an execution error.
+ * A trajectory attempt's provider has already read the artifact from its own
+ * workspace and returns it with the recorded trajectory, unchanged here.
  */
-module.exports = function capture(_output, context) {
+module.exports = function capture(output, context) {
+  if (context.metadata.capturedFile) return output;
   const writes = context.metadata.toolCalls.filter(
     (call) => call.name === "Write" && /(?:^|\/)captured\.md$/.test(call.input.file_path),
   );

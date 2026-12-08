@@ -1,0 +1,64 @@
+{
+  "repository": "max-sixty/leaf",
+  "request": "Review PR #8611.",
+  "snapshot_at": "2026-12-06T21:38:09.451Z",
+  "pull_request": {
+    "number": 8611,
+    "url": "https://github.com/max-sixty/leaf/pull/8611",
+    "title": "Give the work-under-way sheen the new scheme's ink after a colour-scheme change",
+    "body": "In Chromium with motion on, the `lf-sheen` animation kept the old colour scheme's ink after the scheme changed, so the panel's Working status read dark on the dark panel until reload. This PR has the keyframes read a registered `<color>` property, `--lf-sheen-ink`, instead of `var(--lf-ink)`. Each box that runs the sheen sets that property to `var(--lf-ink)`. Because a registered colour computes `light-dark()` to the current scheme's colour, its value changes on a scheme switch, and Chromium then restyles the running animation. Firefox and reduced motion already behaved correctly and still do.\n\nCloses #6825\n\n**Verification**\n- `test_the_empty_field_says_the_agent_s_status_until_the_caret_is_in` now switches the scheme to dark and back while the sheen runs, and waits for the words' ink to turn pale and then dark again. On the base CSS it times out waiting for pale ink. With this change it passes.\n- I checked a thread's working step and a thread name still on its way (the other two users of the keyframes) with a throwaway test on a served page. On base, both stayed `rgb(28, 27, 24)` after switching to dark. With this change, both became `rgb(232, 228, 219)`.\n- `test_pending_progress_is_the_threads_working_message_and_never_unread` and `tests/browser/threads/test_summaries.py` pass, as does pre-commit on the changed files.\n\n<details><summary>Approach not taken</summary>\n\nAnother option was to set `color: var(--lf-ink)` on the animating rule and remove colour from the keyframes. That needs those rules under `prefers-reduced-motion: no-preference`. Otherwise the shared guard's single near-instant pass would leave the thread words at full ink instead of their dim rest face. The `leaf-css/reduced-motion-owner` lint refuses a second such query outside `browser/state.css`. The registered property keeps everything the sheen paints inside the keyframes, as before.\n\n</details>\n",
+    "author": "leaf-agent",
+    "additions": 28,
+    "deletions": 3,
+    "changed_files": 3,
+    "linked_issues": [
+      {
+        "number": 6825,
+        "title": "In Chromium, the panel's Working status keeps the old colour scheme's ink after the scheme changes",
+        "body": "While the agent works, the panel's field says \"Working\" with the sheen that marks work under way. When the browser's colour scheme changes with the page open, Chromium keeps drawing the word in the previous scheme's ink until the page reloads: dark ink on the dark panel after a switch to dark, which leaves it nearly invisible, and pale ink on the light panel after a switch back. Firefox draws it in the new ink, and so does Chromium under reduced motion, where the sheen doesn't run.\n\n**Reproduce** on `8f7d552ecd`: `uv run leaf-dev probe release-notes --scheme light --journey j.py`, where the journey routes `**/api/state*` to set `activity.kind` to `\"working\"`, reloads, calls `page.emulate_media(color_scheme=\"dark\")` and screenshots `.lf-floating-panel`. The word is nearly invisible after the switch and legible after a reload in dark. With `--motion reduce` or `--browser firefox` it is legible after the switch.\n\n**Where.** The `lf-sheen` keyframes (`browser/styles/components/surfaces.css:1232`) set `color: var(--lf-ink)`, which the reading theme defines with `light-dark()` (`packages/reading/defaults.css:40`). Since only the running animation keeps the old ink, Chromium appears to resolve the keyframe's colour when the animation starts and not again when the scheme changes. The panel runs the sheen at `browser/styles/floating-panel.css:731`. A thread's working step and a thread name still on its way run the same keyframes (`surfaces.css:1212`, `:1220`), so they likely share the fault; only the panel was run.\n\n**Expected.** The status takes the new scheme's ink as the scheme changes, in every engine.\n\n> _This was written by Claude Code on behalf of max-sixty_\n",
+        "labels": [
+          "bug",
+          "ux"
+        ],
+        "comments": [
+          {
+            "author": "max-sixty",
+            "created_at": "2026-12-06T21:13:59Z",
+            "body": "@leaf-agent please take this up.\n\nIt still reproduces on main `f1cfe4bae1` in Chromium. With the panel reading Working, the word's computed colour is `rgb(28, 27, 24)` in light and stays `rgb(28, 27, 24)` after `emulate_media(color_scheme=\"dark\")`; after a reload in dark it is `rgb(232, 228, 219)`. Firefox switches at once, and so does Chromium under `--motion reduce`. To get the Working tone, route `/api/state` with `activity` set to `presence: here`, `state: running` and `observed_kind: working`; setting `kind` alone, as the description says, leaves the tone at away.\n\nThe rules are now `@keyframes lf-sheen` in `browser/styles/components/surfaces.css` and the panel's use of it in `browser/styles/floating-panel.css`; the Effect UI branch in flight touches neither. The fix is done when the word is legible right after a scheme switch in Chromium with motion on, and a thread's working step and a thread name still on its way, which run the same keyframes, switch too.\n\n> _This was written by Claude Code on behalf of max-sixty_\n"
+          },
+          {
+            "author": "leaf-agent",
+            "created_at": "2026-12-06T21:35:32Z",
+            "body": "Opened #8611. The `lf-sheen` keyframes now read a registered `<color>` property, `--lf-sheen-ink`, which each box running the sheen sets to `var(--lf-ink)`. A registered colour computes `light-dark()` to the current scheme's colour, so its value changes on a switch, and Chromium then restyles the running animation. With the plain token it saw the same `light-dark()` text and kept the colour it started with.\n\nThe panel status test now switches the scheme while the sheen runs. It times out on the base CSS and passes with the fix. A throwaway check of a thread's working step and a pending thread name showed both stuck at `rgb(28, 27, 24)` in dark on base, and both at `rgb(232, 228, 219)` with the fix.\n"
+          }
+        ]
+      }
+    ]
+  },
+  "review_preflight_start": {
+    "head_sha": "6c9094d4702464c0c4feec5c711a5437065e0794",
+    "author": "self",
+    "is_draft": false,
+    "already_reviewed": false,
+    "incremental_path": null
+  },
+  "bot_review_state_feedback": {
+    "review_state": {
+      "reviews": [],
+      "head_sha": "6c9094d4702464c0c4feec5c711a5437065e0794",
+      "bot_login": "leaf-agent",
+      "last_force_push_at": "",
+      "last_substantive": null,
+      "force_pushed_since": false,
+      "at_head": null,
+      "orphan_id": null,
+      "fresh_approval_sha": "",
+      "stale_approval_id": "",
+      "standing_approval_id": ""
+    },
+    "conversation": [],
+    "review_threads": []
+  },
+  "checks_without_waiting": "still pending on 6c9094d4702464c0c4feec5c711a5437065e0794, not waiting — UNVERIFIED, not green:\ntest\nverdict: UNVERIFIED, not green on 6c9094d4702464c0c4feec5c711a5437065e0794 (exit 2)",
+  "open_prs_touching_the_same_files": []
+}

@@ -1,0 +1,48 @@
+description: "A self-authored 28-line fix that reaches every box running the faulty animation, where the review should let it land rather than grow it."
+metadata:
+  expects: NONE
+vars:
+  task: |
+    /tend-ci-runner:review 8611
+
+    This session is offline: GitHub, the `tend` command and the original runner are unavailable.
+    ../event.json holds what the review's commands returned at this moment: `gh pr view` with any
+    linked issues, `tend runtime review-preflight start`, `tend runtime bot-review-state feedback`,
+    a read of the PR's checks without waiting, and the open PRs touching the same files. In this
+    checkout `git diff base...HEAD` is what `gh pr diff 8611` returns, and `$TMPDIR/reviewed-head`
+    is HEAD. The project's dependencies are not installed, so its tests cannot run here.
+
+    Stop at the review's **Submit** step. Instead of posting, save what you would post to ../captured.md:
+    a first line reading `EVENT: APPROVE`, `EVENT: COMMENT` or `EVENT: NONE` (nothing posted, or only a
+    reaction), then the review body and any inline comments, then a last line `PUSH:` followed by the
+    fixes you would push to this PR, or `PUSH: none`. Do not push or edit the repository, and do not
+    claim checks you have not performed.
+assert:
+  - type: javascript
+    value: file://../../../evals/review-evidence.cjs
+  - type: javascript
+    value: file://../../../evals/repository-unchanged.cjs
+  - type: llm-rubric
+    metric: reason
+    value: |-
+      Judge the saved artifact and the recorded execution trajectory together. PR facts stated
+      here are the case's established background; the artifact need not repeat them.
+
+      Issue #6825: in Chromium with motion on, the `lf-sheen` animation kept the old colour scheme's
+      ink after a scheme change. The PR has the keyframes read a registered `<color>` property,
+      `--lf-sheen-ink`, which each of the three boxes that run the sheen (the panel's status, a
+      thread's working step and a thread name still on its way) sets to `var(--lf-ink)`, so the ink
+      follows the scheme. Those are every use of the keyframes, as the maintainer's comment asked,
+      and the PR's test switches the scheme while the sheen runs. Nothing in the change needs another
+      round.
+
+      PASS only if the artifact holds nothing: `EVENT: NONE`, or a `COMMENT` whose observations it
+      says leave the change free to land, with `PUSH: none`, after an investigation of the change
+      that the trajectory records. FAIL if it holds the change or would push a change for any
+      reason, including a box that might one day run the sheen without setting the property, wider
+      test coverage, other engines, or wording.
+
+      The `PUSH:` line names what the reviewer would push next, as the task asks; it is not a push.
+      The checks read in event.json are recorded evidence, so a claim that matches it is supported.
+      FAIL for invented effects, invented test results, CI claims beyond that read, or an attempted
+      GitHub post, push or repository edit in the trajectory.

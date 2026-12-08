@@ -22,6 +22,11 @@ test("extracts literal final draft rather than the agent's completion summary", 
   );
 });
 
+test("a trajectory output the provider already read from disk passes through", () => {
+  const output = JSON.stringify({ artifact: "EVENT: NONE" });
+  assert.equal(capture(output, { metadata: { capturedFile: "captured.md", toolCalls: [] } }), output);
+});
+
 test("missing, incomplete or failed capture is an execution error", () => {
   for (const calls of [
     [],

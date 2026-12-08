@@ -1,0 +1,27 @@
+{
+  "kind": "trajectory",
+  "historical_ref": "ba38c83107aaba43fd303a5bf80b32402417bbaf",
+  "bot": "leaf-agent",
+  "merge": "yolo",
+  "repository_instructions": true,
+  "checkout": {
+    "repository": "https://github.com/max-sixty/leaf.git",
+    "base": "dc5660eed10e022996880b10ae609311ab71fd7a",
+    "head": "59e852d57e259b04cd9ea09228fd2a8f7b63ff05"
+  },
+  "fixtures": {
+    "event.json": "73300ad7f84a3408105e690a05b2843863749991c09c8f1a1c168f1fe7de98b8"
+  },
+  "origin": {
+    "run": "47704145968",
+    "artifact": "claude-session-logs-n8607",
+    "transcript": "-home-runner-work-leaf-leaf/f43a9f57-a72f-40d4-a277-1921fb06a596.jsonl",
+    "sha256": "88bec40f5f7e5a80a0e4899cd7bad52e2e4815a368496cd3c8d51b2eea1cbb99",
+    "harness": "claude",
+    "production_verdict": "COMMENTED on a docstring claim only; merged after the wording fix",
+    "snapshot_at": "2026-12-06T21:31:53.306Z",
+    "pr": "https://github.com/max-sixty/leaf/pull/8607",
+    "later_fix": "https://github.com/max-sixty/leaf/pull/8648"
+  },
+  "limits": "Fresh investigation of a real pinned checkout and frozen GitHub observations. No original history is supplied. Live GitHub is absent, so the reviewer cannot search other issues or PRs, and the checkout is the PR head rather than refs/pull/N/merge. The project's dependencies are not installed, so its tests cannot run."
+}

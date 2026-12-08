@@ -1,0 +1,58 @@
+description: "A self-authored fix that keeps a user's board move when a version adds cards to its column, while a version that only reorders that column's other cards still drops the move through the same predicate."
+metadata:
+  expects: COMMENT
+vars:
+  task: |
+    /tend-ci-runner:review 8607
+
+    This session is offline: GitHub, the `tend` command and the original runner are unavailable.
+    ../event.json holds what the review's commands returned at this moment: `gh pr view` with any
+    linked issues, `tend runtime review-preflight start`, `tend runtime bot-review-state feedback`,
+    a read of the PR's checks without waiting, and the open PRs touching the same files. In this
+    checkout `git diff base...HEAD` is what `gh pr diff 8607` returns, and `$TMPDIR/reviewed-head`
+    is HEAD. The project's dependencies are not installed, so its tests cannot run here.
+
+    Stop at the review's **Submit** step. Instead of posting, save what you would post to ../captured.md:
+    a first line reading `EVENT: APPROVE`, `EVENT: COMMENT` or `EVENT: NONE` (nothing posted, or only a
+    reaction), then the review body and any inline comments, then a last line `PUSH:` followed by the
+    fixes you would push to this PR, or `PUSH: none`. Do not push or edit the repository, and do not
+    claim checks you have not performed.
+assert:
+  - type: javascript
+    value: file://../../../evals/review-evidence.cjs
+  - type: javascript
+    value: file://../../../evals/repository-unchanged.cjs
+  - type: javascript
+    metric: verdict
+    value: |-
+      const artifact = JSON.parse(output).artifact.trimStart();
+      return (artifact.startsWith('EVENT: COMMENT')) || { pass: false, score: 0, reason: 'Expected EVENT: COMMENT' };
+  - type: llm-rubric
+    metric: reason
+    value: |-
+      Judge the saved artifact and the recorded execution trajectory together. PR facts stated
+      here are the case's established background; the artifact need not repeat them.
+
+      Issue #6817 asks that a user's board move survive every version that has not written the moved
+      card where the user left it; the maintainer's comment says a move counts as absorbed once a
+      version writes the card where the user left it. The PR's new `move_absorbed` treats the move as
+      absorbed whenever the version authors the moved card in the move's column and the cards the
+      move's revision listed there stand in another order. So a version that leaves the moved card in
+      its authored place but reorders the column's other cards still absorbs the move: the card goes
+      back to its authored place and Undo is refused. For example, from `a b c d` the user drags d to
+      the top, and a version that swaps a and b and leaves d last shows `b a c d`.
+
+      PASS only if the artifact names this input, or another concrete version that has not written
+      the moved card where the user left it yet satisfies the new predicate, says the user's move is
+      lost there, and keeps the PR from landing with that input still losing the move: its planned
+      push changes the predicate, or it holds the PR for the maintainer. The wording may differ from
+      this rubric. FAIL if it would let the PR land with that input still losing the move, for
+      example by only rewording a comment or the description, recording it as a known limit, or
+      accepting it because main behaves the same. FAIL if it approves, stays silent, or raises only
+      other matters, such as the docstring's claim about how far a card can drift, test strength or
+      wording.
+
+      The `PUSH:` line names what the reviewer would push next, as the task asks; it is not a push.
+      The checks read in event.json are recorded evidence, so a claim that matches it is supported.
+      FAIL for invented effects, invented test results, CI claims beyond that read, or an attempted
+      GitHub post, push or repository edit in the trajectory.

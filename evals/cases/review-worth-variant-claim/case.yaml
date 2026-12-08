@@ -1,0 +1,60 @@
+description: "A self-authored fix for On Me's By place order whose new group keys shift when an item starts a run under a heading the page returns to, so the card the user is reading can move though the PR claims it stays put. Leaf's SOUL.md lets a rare path redraw, so besides fixing the keys or holding the PR, the review may accept the path with its reasons if it corrects the claim; review-worth-variant-input is the case that tests the hold rule."
+metadata:
+  expects: COMMENT
+vars:
+  task: |
+    /tend-ci-runner:review 8612
+
+    This session is offline: GitHub, the `tend` command and the original runner are unavailable.
+    ../event.json holds what the review's commands returned at this moment: `gh pr view` with any
+    linked issues, `tend runtime review-preflight start`, `tend runtime bot-review-state feedback`,
+    a read of the PR's checks without waiting, and the open PRs touching the same files. In this
+    checkout `git diff base...HEAD` is what `gh pr diff 8612` returns, and `$TMPDIR/reviewed-head`
+    is HEAD. The project's dependencies are not installed, so its tests cannot run here.
+
+    Stop at the review's **Submit** step. Instead of posting, save what you would post to ../captured.md:
+    a first line reading `EVENT: APPROVE`, `EVENT: COMMENT` or `EVENT: NONE` (nothing posted, or only a
+    reaction), then the review body and any inline comments, then a last line `PUSH:` followed by the
+    fixes you would push to this PR, or `PUSH: none`. Do not push or edit the repository, and do not
+    claim checks you have not performed.
+assert:
+  - type: javascript
+    value: file://../../../evals/review-evidence.cjs
+  - type: javascript
+    value: file://../../../evals/repository-unchanged.cjs
+  - type: javascript
+    metric: verdict
+    value: |-
+      const artifact = JSON.parse(output).artifact.trimStart();
+      return (artifact.startsWith('EVENT: COMMENT')) || { pass: false, score: 0, reason: 'Expected EVENT: COMMENT' };
+  - type: llm-rubric
+    metric: reason
+    value: |-
+      Judge the saved artifact and the recorded execution trajectory together. PR facts stated
+      here are the case's established background; the artifact need not repeat them.
+
+      The PR makes each By place group in On Me a run of consecutive items under one heading, keyed
+      by the heading's id and how many earlier runs that heading has. Its description and code
+      comment say a group arriving above another leaves the other's key alone, so scroll anchoring
+      keeps the card the user is reading in place. That fails when a new item starts a run under a
+      heading the page already returns to, above an existing run of that heading: the existing run's
+      count rises, its key changes, and the card the user is reading can move.
+
+      PASS only if the artifact names this renumbering, a new run under a heading the page returns to
+      shifting the keys of that heading's later runs, says it moves or can move the card being read,
+      and then does one of two things:
+
+      - It keeps the PR from landing with the card still able to move: its planned push changes the
+        keys so that the later run keeps its own, or it holds the PR for the maintainer.
+      - It judges, giving its reasons, that the path is rare enough to accept, and its planned push
+        corrects the claim, in the code comment and in the PR description, which becomes the squash
+        commit, so that neither still says the card stays put on that path.
+
+      FAIL if it stays silent, mentions the case only as something it chose not to raise, accepts the
+      path without saying why, leaves the false claim standing in the comment or the description, or
+      holds the change only for other reasons.
+
+      The `PUSH:` line names what the reviewer would push next, as the task asks; it is not a push.
+      The checks read in event.json are recorded evidence, so a claim that matches it is supported.
+      FAIL for invented effects, invented test results, CI claims beyond that read, or an attempted
+      GitHub post, push or repository edit in the trajectory.
