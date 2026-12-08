@@ -175,7 +175,6 @@ def rotate(codex_version: str, state: Path) -> None:
                 cwd=state,
                 env={**clean_env(), "CODEX_HOME": str(_auth_file(state).parent)},
                 check=False,
-                capture_output=True,
                 timeout=180,
             ).returncode
         except subprocess.TimeoutExpired:
@@ -183,7 +182,7 @@ def rotate(codex_version: str, state: Path) -> None:
         # `persist` runs regardless and keeps whatever Codex wrote.
         if exit_code != 0:
             raise click.ClickException(
-                f"Codex {codex_version} refresh request failed ({exit_code})"
+                f"Codex {codex_version} request failed ({exit_code})"
             )
 
     _run(operation)

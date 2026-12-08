@@ -100,7 +100,6 @@ def access_request(
         cwd=workspace,
         env=env,
         check=False,
-        capture_output=True,
         timeout=120,
     )
     if (

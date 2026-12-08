@@ -50,7 +50,7 @@ runs:
       shell: bash
       env:
         CODEX_HOME: ${{ runner.temp }}/tend-codex-refresh
-      run: codex exec --json --skip-git-repo-check --config 'cli_auth_credentials_store="file"' "Reply with the single word OK without using tools." >/dev/null
+      run: codex exec --json --skip-git-repo-check --config 'cli_auth_credentials_store="file"' "Reply with the single word OK without using tools."
 
     - name: Publish refreshed auth
       if: always() && steps.auth.outputs.configured == 'true'
