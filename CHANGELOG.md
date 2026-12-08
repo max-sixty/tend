@@ -6,6 +6,23 @@ published verbatim as that version's GitHub Release notes
 0.1.1 predate this changelog; see the compare views at
 https://github.com/max-sixty/tend/compare for their history.
 
+## 0.3.31
+
+### Improved
+
+- Review judges a change against one goal: it does what it claims for every input that can reach it in use, breaks nothing it reaches, and earns what it adds. Short considerations on depth, other inputs, scope and tests replace the code-quality, correctness and testing checklists and the instruction to report every other place a pattern occurs; an input the change leaves failing still holds the change, even when it looks rare. `code-review` condenses its angles into one list that keeps the verify step and the gap sweep, and its instruction-placement checks move to **What the text carries** in `propose-instructions`. ([#1813](https://github.com/max-sixty/tend/pull/1813))
+- Sessions don't ask anyone to implement work the bot could do itself. On someone else's work, while a direction is still open, they lay out the options and leave the choice to the maintainer, then offer to do the chosen one. ([#1765](https://github.com/max-sixty/tend/pull/1765))
+- The nightly's reachability gate applies only to correctness fixes, so dead code, stale documentation and missing tests are judged on their own. A finding that clears the bar for a PR but goes unfixed in the run goes to an issue, or to a comment on an existing one, rather than only to the run summary. ([#1811](https://github.com/max-sixty/tend/pull/1811))
+
+### Fixed
+
+- The Claude harness runs `claude -p` with `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0`, so it waits for background subagents still running after the last turn instead of stopping them after Claude Code's default 600 s. The run's timeout still bounds the session. ([#1810](https://github.com/max-sixty/tend/pull/1810))
+
+### Internal
+
+- Evals run trajectory cases on Claude Code through `claude-provider.cjs` and add three Leaf review replays. Cases whose verdict check returned a string, which Promptfoo 0.127 counts as an error, now fail cleanly. ([#1813](https://github.com/max-sixty/tend/pull/1813))
+- `ci_failure_report`, `mention_verify` and `notifications_check` call `_common`'s paginated read and `actor_login` instead of their own copies. ([#1807](https://github.com/max-sixty/tend/pull/1807))
+
 ## 0.3.30
 
 ### Improved

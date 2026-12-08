@@ -1086,7 +1086,7 @@ wheels = [
 
 [[package]]
 name = "tend"
-version = "0.3.30"
+version = "0.3.31"
 source = { editable = "generator" }
 dependencies = [
     { name = "click" },
