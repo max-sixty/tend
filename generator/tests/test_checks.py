@@ -4782,6 +4782,9 @@ def test_actions_policy_effective_inherited_scope(
             assert fixed.passed is expected
             assert json.dumps(policies, sort_keys=True) == before
             assert all(input is None for _, input in calls)
+        else:
+            assert fixed.passed is True
+            assert sum(input is not None for _, input in calls) == 1
 
 
 def test_actions_policy_applies_to_any_generated_target_and_disabled_overrides(

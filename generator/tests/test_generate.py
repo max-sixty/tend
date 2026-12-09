@@ -1640,16 +1640,14 @@ def test_mention_prompt_omits_delay_when_empty(tmp_path: Path) -> None:
     """Prompt preamble must not hardcode delay text — it should be conditional
     so an empty seconds output doesn't produce broken prose like 's after'."""
     cfg = Config.load(_minimal_config(tmp_path))
-    wf = generate_mention(cfg)
-    data = yaml.safe_load(wf.content)
-    tend_step = next(
-        s
-        for s in data["jobs"]["handle"]["steps"]
-        if s.get("uses", "").startswith("max-sixty/tend/claude@")
-    )
-    prompt = tend_step["with"]["prompt"]
+    prompt = agent_prompt(generate_mention(cfg).content)
     # The delay text must be inside a format() conditional, not hardcoded
-    assert "format(" in prompt, "delay preamble must use conditional format()"
+    assert "${{ steps.delay.outputs.seconds && format('This job started {0}s" in (
+        " ".join(prompt.split())
+    ), "delay preamble must use conditional format()"
+    assert "This job started" not in re.sub(
+        r"\$\{\{.*?\}\}", "", prompt, flags=re.DOTALL
+    )
     # Workflow behavior lives in the named skill, independent of delay metadata.
     assert prompt.startswith("/tend-ci-runner:mention")
 

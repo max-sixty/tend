@@ -10,7 +10,6 @@ import pytest
 
 from tests import GH_PREAMBLE, fake_bin, runtime_command, tool_path
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = "enrich-tend-outage-issues"
 RUN_ID = "11"
 JOB_ID = "101"

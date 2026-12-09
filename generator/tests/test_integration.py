@@ -575,8 +575,8 @@ def test_init_wires_detected_owner_into_workflows(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """End-to-end: cli.init must inject `detect_canonical_owner`'s result
-    into the rendered workflows. The per-file rendered shape (all 6 guarded
-    workflows, with/without a setup step) is already snapshotted by
+    into the rendered workflows. The per-file rendered shape (every guarded
+    workflow, with/without a setup step) is already snapshotted by
     `test_fork_guard_rendered_shape_regtest`; here we only verify the wiring."""
     _write_config(tmp_path, "bot_name: test-bot")
     monkeypatch.chdir(tmp_path)
@@ -1117,9 +1117,9 @@ def test_notifications_precheck_tolerates_transient_non_json(
 ) -> None:
     """The pre-check must not fail the build when `gh api notifications`
     transiently returns a non-JSON (HTML) body — a routine GitHub API blip.
-    The step runs under `bash -e`; an untolerated fetch aborts the whole job
-    red. The correct disposition is to skip this cycle (count=0, exit 0); the
-    next scheduled cycle picks up anything missed."""
+    An untolerated fetch fails the step and aborts the whole job red. The
+    correct disposition is to skip this cycle (count=0, exit 0); the next
+    scheduled cycle picks up anything missed."""
     _write_config(tmp_path, "bot_name: test-bot")
     monkeypatch.chdir(tmp_path)
     _run_init()
@@ -1162,7 +1162,7 @@ def test_notifications_precheck_tolerates_transient_non_json(
         f"pre-check aborted on a transient non-JSON response "
         f"(exit {result.returncode}); stderr:\n{result.stderr}"
     )
-    assert "count=0" in output_file.read_text()
+    assert "count=0" in output_file.read_text().splitlines()
 
 
 # ---------------------------------------------------------------------------
