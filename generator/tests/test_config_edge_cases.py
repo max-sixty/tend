@@ -360,10 +360,12 @@ def test_model_must_be_a_non_empty_string(tmp_path: Path, model: str) -> None:
 
 
 def test_model_appears_in_generated_workflows(tmp_path: Path) -> None:
-    path = _write_config(tmp_path, "bot_name: my-bot\nmodel: opus\n")
+    # Not the default (`opus`), so a config value that never reached the
+    # template would fail here.
+    path = _write_config(tmp_path, "bot_name: my-bot\nmodel: sonnet\n")
     cfg = Config.load(path)
     for wf in without_relay(generate_all(cfg)):
-        assert "model: opus" in wf.content, f"{wf.filename} missing model"
+        assert "model: sonnet" in wf.content, f"{wf.filename} missing model"
 
 
 # ---------------------------------------------------------------------------
@@ -471,7 +473,8 @@ def test_empty_bot_name_rejected(tmp_path: Path) -> None:
 
 def test_empty_cron(tmp_path: Path) -> None:
     """cron: '' -- the cron field falls back to empty, which the
-    _generate_scheduled function handles via `wf.cron or default_cron`.
+    _generate_scheduled function handles via
+    `wf.cron or _SCHEDULED_DEFAULT_CRON[name]`.
     Empty string is falsy, so it correctly falls back to the default."""
     path = _write_config(
         tmp_path,

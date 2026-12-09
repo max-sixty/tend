@@ -17,7 +17,6 @@ import pytest
 
 from tests import GH_PREAMBLE, fake_bin, runtime_command, tool_path
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = "check-body-links"
 
 SLUG = "max-sixty/tend"
