@@ -6,7 +6,7 @@ import sys
 from typing import Any
 from urllib.parse import quote
 
-from tend.runtime.shared import _common
+from tend.runtime.shared import _common, bot_identity
 
 #: GitHub search returns at most 1000 results, so both searches below read to
 #: the API's own ceiling rather than a guessed count.
@@ -63,8 +63,9 @@ def main(since: str) -> int:
         print("the since anchor is empty", file=sys.stderr)
         return 2
     repo = _common.repository()
-    bot = str(_common.gh_json("api", "user").get("login") or "")
-    if not bot:
+    try:
+        bot, _ = bot_identity.read()
+    except _common.UnexpectedShape:
         print("could not resolve the bot login from `gh api user`", file=sys.stderr)
         return 2
 

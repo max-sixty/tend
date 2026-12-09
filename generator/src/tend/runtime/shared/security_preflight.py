@@ -34,7 +34,7 @@ from __future__ import annotations
 from typing import Any
 from urllib.parse import quote
 
-from tend.runtime.shared import _common
+from tend.runtime.shared import _common, bot_identity
 from tend.workflows import CODEOWNERS_BEGIN, control_plane_block
 
 BYPASS_ERROR = (
@@ -260,9 +260,9 @@ def main() -> int:
     bypass = effective_update_bypass(update_rulesets) if update_ids else "always"
 
     if merge == "yolo":
-        identity = _common.gh_json("api", "user")
-        login = identity.get("login") if isinstance(identity, dict) else None
-        if not isinstance(login, str):
+        try:
+            login, _ = bot_identity.read()
+        except _common.UnexpectedShape:
             return _common.fail(CONTROL_PLANE_ERROR.format(branch=default_branch))
         if not has_valid_control_plane_codeowners(repo, default_branch, login):
             return _common.fail(CONTROL_PLANE_ERROR.format(branch=default_branch))

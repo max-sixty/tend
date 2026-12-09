@@ -5,7 +5,9 @@ from tend.runtime.shared import _common
 
 def read() -> tuple[str, int]:
     identity = _common.gh_json("api", "user")
-    login, number = identity["login"], identity["id"]
+    if not isinstance(identity, dict):
+        raise _common.UnexpectedShape("invalid authenticated identity")
+    login, number = identity.get("login"), identity.get("id")
     if not isinstance(login, str) or not login or type(number) is not int:
         raise _common.UnexpectedShape("invalid authenticated identity")
     return login, number

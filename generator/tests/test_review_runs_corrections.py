@@ -41,7 +41,7 @@ emit_json() {
 }
 
 case "$*" in
-  "api user"*)             emit '{"login":"'"$BOT_LOGIN"'"}' ;;
+  "api user"*)             emit '{"login":"'"$BOT_LOGIN"'","id":4242}' ;;
   # The bot's own PRs are the `pr list` carrying --author; the reviews
   # candidate list is the other one.
   "pr list"*--author*)     emit_json "$(cat "$BOT_PRS_JSON")" ;;

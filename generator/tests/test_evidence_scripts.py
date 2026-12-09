@@ -132,7 +132,9 @@ def test_review_runs_append_updates_the_latest_evidence_comment(
     monkeypatch.setenv("REVIEW_RUNS_FINDINGS", str(findings))
     monkeypatch.setenv("GITHUB_RUN_ID", "42")
     monkeypatch.setattr(review_runs._common, "repository", lambda: "owner/repo")
-    monkeypatch.setattr(review_runs._common, "gh_json", lambda *args: {"login": "bot"})
+    monkeypatch.setattr(
+        review_runs._common, "gh_json", lambda *args: {"login": "bot", "id": 4242}
+    )
     monkeypatch.setattr(
         review_runs._common,
         "gh_paginated",

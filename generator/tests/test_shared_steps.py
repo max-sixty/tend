@@ -95,7 +95,7 @@ case "$1:$2" in
     ;;
   api:user)
     [ -z "${FAIL_PRS:-}" ] || exit 1
-    emit '{"login":"test-bot"}'
+    emit '{"login":"test-bot","id":4242}'
     ;;
   api:graphql)
     [ -z "${FAIL_PRS:-}" ] || exit 1

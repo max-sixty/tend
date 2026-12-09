@@ -15,7 +15,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from tend.runtime.shared import _common
+from tend.runtime.shared import _common, bot_identity
 
 LABEL = "review-runs-tracking"
 BODY = """Monthly tracking issue for observations and diagnoses. Each run appends findings as a comment. Future runs read these to build cumulative evidence.
@@ -247,7 +247,7 @@ def append() -> int:
         return 2
 
     repo = _common.repository()
-    bot = str(_common.gh_json("api", "user")["login"])
+    bot, _ = bot_identity.read()
     comments = _common.gh_paginated(
         f"repos/{repo}/issues/{number}/comments?per_page=100"
     )
