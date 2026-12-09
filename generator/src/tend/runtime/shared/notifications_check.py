@@ -9,7 +9,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from tend.runtime.ci import active_subject_runs
-from tend.runtime.shared import _common, subject_activity
+from tend.runtime.shared import _common, bot_identity, subject_activity
 
 GRAPHQL_QUERY = """
 query($q: String!) {
@@ -165,10 +165,8 @@ def _is_deferred(pr: dict[str, Any], bot: str) -> bool:
 
 def _bot() -> str | None:
     try:
-        bot = _common.gh("api", "user", "--jq", ".login", quiet=True).strip()
-    except subprocess.CalledProcessError:
-        bot = ""
-    if not bot:
+        bot, _ = bot_identity.read()
+    except _common.GH_READ_FAILED:
         print("::warning::could not read the bot's login; retrying next cycle")
         return None
     return bot

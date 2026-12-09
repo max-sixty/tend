@@ -294,3 +294,14 @@ def test_approval_window_boundaries(age: timedelta, accepted: bool) -> None:
     assert limiter.approvals([_closed(at)], bot_id=BOT_ID, now=NOW) == (
         [at] if accepted else []
     )
+
+
+@pytest.mark.parametrize(
+    "identity", [[], {"login": "tend-agent"}, {"login": "", "id": BOT_ID}]
+)
+def test_identity_rejects_a_malformed_user_response(
+    fake_gh: FakeGh, identity: Any
+) -> None:
+    fake_gh.respond("api", "user", with_=identity)
+    with pytest.raises(_common.UnexpectedShape):
+        bot_identity.read()

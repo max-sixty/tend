@@ -31,7 +31,7 @@ FAKE_GH = (
     GH_PREAMBLE
     + r"""
 case "$*" in
-  "api user"*)          emit '{"login":"'"$BOT_LOGIN"'"}' ;;
+  "api user"*)          emit '{"login":"'"$BOT_LOGIN"'","id":4242}' ;;
   "api graphql"*|"api --paginate --slurp graphql"*)
                         emit "$(cat "$GRAPHQL_JSON")" ;;
   "pr view "*)          emit "$(cat "$PR_HEAD_JSON")" ;;

@@ -94,7 +94,7 @@ def _codeowners(fake_gh: FakeGh, owner: str = "@octocat") -> None:
     fake_gh.respond(
         "api", f"repos/{REPO}/codeowners/errors?ref=main", with_={"errors": []}
     )
-    fake_gh.respond("api", "user", with_={"login": "tend-bot"})
+    fake_gh.respond("api", "user", with_={"login": "tend-bot", "id": 4242})
 
 
 def _accepted(fake_gh: FakeGh, answer: dict[str, object]) -> bool:

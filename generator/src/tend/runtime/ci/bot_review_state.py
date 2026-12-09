@@ -12,7 +12,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from tend.runtime.shared import _common
+from tend.runtime.shared import _common, bot_identity
 
 DRAFT_REVIEW_MARKER = "<!-- tend:draft-review -->"
 LEGACY_DRAFT_REVIEW_PREFIX = "Reviewing as a draft —"
@@ -165,7 +165,7 @@ def review_state(
 def fetch_review_state(pr: str, *, repo: str | None = None) -> dict[str, Any]:
     """Fetch and reduce the review state for *pr*."""
     repo = repo or _common.repository()
-    bot = str(_common.gh_json("api", "user")["login"])
+    bot, _ = bot_identity.read()
     head = _common.gh_json("pr", "view", pr, "--repo", repo, "--json", "headRefOid")[
         "headRefOid"
     ]

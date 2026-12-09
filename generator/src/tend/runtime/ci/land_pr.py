@@ -47,7 +47,7 @@ import sys
 from typing import Any, Literal
 
 from tend.runtime.ci import poll_pr_checks
-from tend.runtime.shared import _common
+from tend.runtime.shared import _common, bot_identity
 
 PUSHED_CONTEXT = f"{poll_pr_checks.LAND_CONTEXT}/pushed"
 REPAIR_CONTEXT = f"{poll_pr_checks.LAND_CONTEXT}/repair"
@@ -179,7 +179,7 @@ def intend(pr: str, sha: str, base: str, *, skip: frozenset[str] = frozenset()) 
     moved off *sha* or *base*, or *skip* doesn't fit the record.
     """
     repo = _common.repository()
-    bot = str(_common.gh_json("api", "user")["login"])
+    bot, _ = bot_identity.read()
     view = _common.gh_json(
         "pr",
         "view",
@@ -231,7 +231,7 @@ def intend(pr: str, sha: str, base: str, *, skip: frozenset[str] = frozenset()) 
 def check(sha: str) -> int:
     """Name every PR at *sha* whose landing or repair its state now starts."""
     repo = os.environ["GITHUB_REPOSITORY"]
-    bot = str(_common.gh_json("api", "user")["login"])
+    bot, _ = bot_identity.read()
     pulls = [
         pr
         for pr in _common.gh_paginated(f"repos/{repo}/pulls?state=open&per_page=100")

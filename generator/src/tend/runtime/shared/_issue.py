@@ -20,7 +20,7 @@ import os
 import subprocess
 from typing import Any
 
-from tend.runtime.shared import _common
+from tend.runtime.shared import _common, bot_identity
 
 # How far below its own number a leg probes for a racing sibling. Issue numbers
 # are monotonic, so any sibling sits just below ours.
@@ -233,8 +233,8 @@ def create_and_reconcile(label: str, title: str, row: str, body: str) -> int | N
     # Failing to read our own identity leaves the pair open rather than
     # deferring to an issue we cannot vouch for.
     try:
-        me = _common.gh_json("api", "user")["login"]
-    except (*_common.GH_READ_FAILED, KeyError):
+        me, _ = bot_identity.read()
+    except _common.GH_READ_FAILED:
         return mine
 
     repo = os.environ["GITHUB_REPOSITORY"]

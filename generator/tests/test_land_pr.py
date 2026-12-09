@@ -148,7 +148,7 @@ class FakeGitHub:
         self.writes: list[tuple[str, ...]] = []
 
     def json_call(self, *args: str, **_: Any) -> Any:
-        return {"login": BOT} if args[:2] == ("api", "user") else self.view
+        return {"login": BOT, "id": 4242} if args[:2] == ("api", "user") else self.view
 
     def paginated(self, *_: Any, **__: Any) -> list[dict[str, Any]]:
         return self.statuses
