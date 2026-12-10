@@ -53,7 +53,7 @@ FILE=<the session's .jsonl from that listing>
 The download puts each artifact in its own directory, so a matrix run (a
 triage batch) lists one session per job; pick the job you are debugging.
 Claude artifacts hold one `<session-id>.jsonl` per agent session, beside a
-`<session-id>/subagents/` directory with one transcript per `Task` subagent;
+`<session-id>/subagents/` directory with one transcript per `Agent` subagent;
 the `find` above leaves those out, so open one only to follow a subagent's
 work. Codex artifacts store the rollout at `sessions/YYYY/MM/DD/rollout-*.jsonl`
 plus `projects/token-usage.json`; one rollout per session.
