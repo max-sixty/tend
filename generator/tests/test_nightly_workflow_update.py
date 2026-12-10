@@ -204,6 +204,7 @@ def test_prepare_without_a_change_cleans_up_and_reports_none(
     ("state", "body"),
     [
         pytest.param({"changed": False}, "Body.\n", id="unprepared"),
+        pytest.param({"worktree": "/elsewhere"}, "Body.\n", id="other-worktree"),
         pytest.param(None, None, id="missing-body"),
         pytest.param(None, "  \n", id="empty-body"),
     ],
@@ -216,7 +217,7 @@ def test_ship_refuses_without_a_prepared_change_and_a_body(
 ) -> None:
     worktree = paths["TEND_WORKFLOW_WORKTREE"]
     prepared = {"changed": True, "worktree": str(worktree), "title": "t"}
-    paths["TEND_WORKFLOW_STATE"].write_text(json.dumps(state or prepared))
+    paths["TEND_WORKFLOW_STATE"].write_text(json.dumps(prepared | (state or {})))
     if body is not None:
         paths["TEND_WORKFLOW_BODY"].write_text(body)
 
