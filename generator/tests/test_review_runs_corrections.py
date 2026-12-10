@@ -266,6 +266,18 @@ def test_dispositions_are_windowed_and_open_prs_excluded(env: dict[str, str]) ->
     assert [d["number"] for d in out["dispositions"]] == [1]
 
 
+def test_a_pr_closed_at_the_anchor_is_a_disposition(env: dict[str, str]) -> None:
+    """The window is inclusive, like the `closed:>=` search that feeds it and
+    the review filter beside it."""
+    _write(
+        env,
+        "BOT_PRS_JSON",
+        [{"number": 1, "title": "t", "state": "CLOSED", "closedAt": SINCE}],
+    )
+
+    assert [d["number"] for d in _collect(env)["dispositions"]] == [1]
+
+
 def test_dispositions_are_selected_by_closure_not_recency(env: dict[str, str]) -> None:
     """A bot that opens a few PRs a day pushes an older PR past any recency
     count within weeks, and a maintainer closing it inside the window is still

@@ -26,7 +26,7 @@ def correction_report(
         "since": since,
         "bot": bot,
         "dispositions": [
-            pr for pr in bot_prs if pr.get("closedAt") and pr["closedAt"] > since
+            pr for pr in bot_prs if pr.get("closedAt") and pr["closedAt"] >= since
         ],
         "comments": [
             {
