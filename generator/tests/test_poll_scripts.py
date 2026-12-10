@@ -40,6 +40,7 @@ FAKE_GH = (
     GH_PREAMBLE
     + r"""case "$*" in
   "api --paginate --slurp graphql "*)
+    [ "${GRAPHQL_READABLE:-true}" = "true" ] || exit 1
     n=$(( $(cat "$GRAPHQL_CALLS" 2>/dev/null || echo 0) + 1 ))
     echo "$n" > "$GRAPHQL_CALLS"
     f="$ROLLUP_DIR/$n.json"
@@ -57,6 +58,7 @@ FAKE_GH = (
     [ "${COMMIT_EXISTS:-true}" = "true" ]
     ;;
   "pr view "*)
+    [ "${PR_READABLE:-true}" = "true" ] || exit 1
     emit "$(cat "$HEAD_JSON")"
     ;;
   "run rerun "*)
@@ -1546,15 +1548,29 @@ def test_a_skipped_held_run_does_not_gate(env: dict[str, str]) -> None:
 
 
 @pytest.mark.parametrize("command", ["poll", "approval"])
+@pytest.mark.parametrize("unreadable", ["RUNS_READABLE", "PR_READABLE"])
 def test_unreadable_workflow_runs_never_read_clean(
-    env: dict[str, str], command: str
+    env: dict[str, str], command: str, unreadable: str
 ) -> None:
+    """Held runs are attributed through the PR's head branch, so an unreadable
+    PR leaves them as unknown as an unreadable runs listing does."""
     _serve(env, _resp(_check_run("tests")))
-    env = env | {"RUNS_READABLE": "false"}
+    _held_ci(env, _run(300, "action_required"))
+    env = env | {unreadable: "false"}
 
     result = _poll(env) if command == "poll" else _approval(env)
 
     assert result.returncode == 2, result.stdout + result.stderr
+
+
+def test_an_unreadable_rollup_never_approves(env: dict[str, str]) -> None:
+    _serve(env, _resp(_check_run("tests")))
+    env = env | {"GRAPHQL_READABLE": "false"}
+
+    result = _approval(env)
+
+    assert result.returncode == 2, result.stdout + result.stderr
+    assert not result.stdout.startswith("approve:"), result.stdout
 
 
 def test_a_commit_with_no_checks_is_unverified(env: dict[str, str]) -> None:

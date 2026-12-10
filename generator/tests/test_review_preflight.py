@@ -715,3 +715,27 @@ def test_an_invalid_pin_file_fails(pr: Fixture, content: str | None) -> None:
     assert result.returncode != 0
     assert "does not hold a commit sha" in result.stderr
     assert result.stdout == ""
+
+
+def test_start_refuses_a_head_that_moves_during_its_snapshot(pr: Fixture) -> None:
+    """The PR view and the review-state read must describe one head, or the
+    snapshot pairs one commit's reviews with another's diff."""
+    rewritten = pr.force_push()
+    pr.set_head(pr.reviewed)
+    pr.set_resolver_head(rewritten)
+
+    result = pr.start()
+
+    assert result.returncode != 0, result.stdout
+    assert "run start again" in result.stderr
+
+
+def test_start_refuses_a_pr_whose_author_it_cannot_read(pr: Fixture) -> None:
+    view = json.loads(Path(pr.env()["PR_JSON"]).read_text())
+    pr.write("PR_JSON", view | {"author": {}})
+
+    result = pr.start()
+
+    assert result.returncode != 0, result.stdout
+    assert "could not read PR #" in result.stderr
+    assert "author" in result.stderr
