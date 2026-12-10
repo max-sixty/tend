@@ -111,6 +111,13 @@ def test_unreadable_issue_fails_without_partial_matrix(
     assert github_files.outputs() == {}
 
 
+def test_the_run_name_limit_keeps_batches_within_the_matrix_limit() -> None:
+    """No check enforces GitHub's 256-job matrix limit: the shortest JSON
+    for 257 distinct issue numbers already exceeds the run-name limit."""
+    shortest = triage_batch.compact(list(range(1, 258)))
+    assert len(triage_batch.RUN_NAME_PREFIX + shortest) > triage_batch.RUN_NAME_LIMIT
+
+
 @pytest.mark.parametrize(
     "numbers",
     [[], [7], [9, 7, 9, 8], list(range(1, 101)), list(range(100000, 100256))],
@@ -140,7 +147,7 @@ def test_dispatch_preserves_order_and_fits_provider_limits(
         batch = json.loads(raw)
         assert raw == json.dumps(batch, separators=(",", ":"))
         assert len("triage " + raw) <= 512
-        assert 0 < len(batch) <= 256
+        assert batch
         batches.extend(batch)
     assert batches == list(dict.fromkeys(numbers))
     assert result.output == url * len(fake_gh.calls)

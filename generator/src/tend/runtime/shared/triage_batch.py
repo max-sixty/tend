@@ -1,7 +1,9 @@
 """Transport selected issue IDs through triage dispatch and matrix expansion.
 
 Selection judgment belongs to notifications/recovery. Dispatch preserves its
-order while deduplicating and splitting at GitHub's run-name and matrix limits.
+order while deduplicating and splitting at GitHub's 512-character run-name
+limit. That limit also keeps every batch under GitHub's 256-job matrix limit:
+257 distinct issue numbers take at least 921 characters of JSON.
 The selector rejects inputs whose run name would truncate, then rechecks live
 issues as the run starts. Open issues remain the recovery backlog after a
 cancelled or failed run.
@@ -15,7 +17,6 @@ from tend.runtime.shared import _common
 
 RUN_NAME_PREFIX = "triage "
 RUN_NAME_LIMIT = 512
-MATRIX_LIMIT = 256
 
 
 def issue_numbers(raw: str) -> list[int]:
@@ -38,10 +39,7 @@ def dispatch_batches(raw: str) -> list[str]:
         if len(RUN_NAME_PREFIX + compact([number])) > RUN_NAME_LIMIT:
             raise ValueError("an issue number exceeds GitHub's run-name limit")
         candidate = [*batch, number]
-        if (
-            len(candidate) > MATRIX_LIMIT
-            or len(RUN_NAME_PREFIX + compact(candidate)) > RUN_NAME_LIMIT
-        ):
+        if len(RUN_NAME_PREFIX + compact(candidate)) > RUN_NAME_LIMIT:
             batches.append(compact(batch))
             batch = [number]
         else:
@@ -80,8 +78,6 @@ def select() -> int:
             "use tend runtime triage-batch dispatch to split the selection"
         )
     numbers = issue_numbers(raw)
-    if len(numbers) > MATRIX_LIMIT:
-        raise ValueError("a triage batch cannot exceed GitHub's 256-job matrix limit")
     bookkeeping = set(json.loads(env["BOOKKEEPING_LABELS"]))
     selected = []
     for number in numbers:
