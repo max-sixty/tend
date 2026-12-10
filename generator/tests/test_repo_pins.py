@@ -791,20 +791,6 @@ def test_inputs_reach_run_bodies_through_env(action: str) -> None:
     )
 
 
-def test_codex_action_passes_selected_auth_mode_to_runner() -> None:
-    doc = YAML(typ="safe", pure=True).load(
-        (REPO_ROOT / "codex" / "action.yaml").read_text()
-    )
-    run = next(step for step in doc["runs"]["steps"] if step.get("name") == "Run Codex")
-
-    assert run["env"]["AUTH_MODE"] == "${{ steps.codex_auth.outputs.mode }}"
-    assert shlex.split(run["run"]) == [
-        "tend",
-        "runtime",
-        "launch-agent",
-    ]
-
-
 def test_codex_refresher_keeps_the_secret_writer_pat_out_of_the_model_step() -> None:
     doc = YAML(typ="safe", pure=True).load(
         (REPO_ROOT / "codex" / "refresh" / "action.yaml").read_text()

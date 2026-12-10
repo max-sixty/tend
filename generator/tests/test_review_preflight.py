@@ -28,8 +28,6 @@ case "$*" in
   "api user"*)              emit '{"login":"'"$BOT_LOGIN"'","id":4242}' ;;
   "pr view "*"--json headRefOid,state,baseRefOid"*)
                               emit "$(cat "$PR_JSON")" ;;
-  "pr view "*"--json headRefOid,state,baseRefOid,author,isDraft"*)
-                              emit "$(cat "$PR_JSON")" ;;
   "pr view "*"--json headRefOid,state"*)
                               emit "$(cat "$FINAL_PR_JSON")" ;;
   "pr view "*"--json headRefOid"*)

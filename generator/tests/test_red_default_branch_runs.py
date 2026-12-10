@@ -27,10 +27,10 @@ DEPENDABOT_ID = 348683058
 PER_PAGE = 50
 
 # Each listing is answered from `$RUNS_DIR/<prefix>.json`: the red rows under
-# the conclusion's name, the closure read under `green-<workflow>`. A staged
-# `<prefix>-per_page-<k>.json` is a durable cache entry instead: a read at that
-# `per_page` gets it in place of the default page. Each answer is cut to the
-# `per_page` the URL asked for, and to the `event` it names, as the endpoint does.
+# the conclusion's name, the closure read under `green-<workflow>`. Each answer
+# is cut to the `per_page` the URL asked for, and to the `event` it names, as
+# the endpoint does. With `$CLOSURE_ERROR` set, every closure read fails with
+# that error instead.
 FAKE_GH = (
     GH_PREAMBLE
     + r"""
@@ -46,9 +46,6 @@ serve() {
   case "$args" in
     *"event="*) event="${args#*event=}"; event="${event%%&*}" ;;
   esac
-  if [ -f "$RUNS_DIR/$1-per_page-$per_page.json" ]; then
-    page "$RUNS_DIR/$1-per_page-$per_page.json"; return 0
-  fi
   if [ -f "$RUNS_DIR/$1.json" ]; then page "$RUNS_DIR/$1.json"; return 0; fi
   return 1
 }
@@ -65,6 +62,7 @@ case "$*" in
     args="$*"
     workflow="${args#*/actions/workflows/}"
     workflow="${workflow%%/runs*}"
+    if [ -n "${CLOSURE_ERROR:-}" ]; then echo "gh: $CLOSURE_ERROR" >&2; exit 1; fi
     serve "green-$workflow" || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
     ;;
   *) exit 1 ;;
@@ -121,12 +119,9 @@ def _green(
     *,
     rid: int = 1,
     event: str = "push",
-    per_page: int | None = None,
 ) -> None:
-    """Stage the closure read of *workflow*, or with *per_page* the durable
-    answer a read at that page size gets."""
-    suffix = "" if per_page is None else f"-per_page-{per_page}"
-    path = Path(env["RUNS_DIR"]) / f"green-{workflow}{suffix}.json"
+    """Stage the closure read of *workflow*."""
+    path = Path(env["RUNS_DIR"]) / f"green-{workflow}.json"
     path.write_text(
         json.dumps(
             {
@@ -225,37 +220,35 @@ def test_coverage_stops_at_the_listing_that_ran_out_of_page(
     assert 300 in [row["id"] for row in sweep["candidates"]]
 
 
-def test_a_cached_closure_page_returns_candidate_evidence(
-    env: dict[str, str],
-) -> None:
-    """An old closure leaves a candidate, not a verified unresolved failure."""
-    _page(env, "failure", _red(100, "2026-09-15T00:00:00Z"))
-    _green(env, "ci.yaml", "2026-09-23T07:49:08Z", rid=2)
-    _green(env, "ci.yaml", "2026-09-08T22:05:56Z", per_page=1)
+@pytest.mark.parametrize(
+    "red",
+    [
+        pytest.param(_red(100, "2026-09-15T00:00:00Z"), id="committed"),
+        pytest.param(
+            _red(
+                100,
+                "2026-09-15T00:00:00Z",
+                path=CODE_SCANNING,
+                name="CodeQL",
+                event="dynamic",
+                workflow_id=CODE_SCANNING_ID,
+            ),
+            id="generated",
+        ),
+    ],
+)
+def test_a_failed_closure_read_fails_the_sweep(env: dict[str, str], red: dict) -> None:
+    """Only a 404 means "no closure listing"; any other failure is unknown, so
+    the sweep must not report its red rows as unclosed or closed."""
+    _page(env, "failure", red)
+    env["CLOSURE_ERROR"] = "HTTP 502: Bad Gateway"
 
-    sweep = _sweep(env)
-
-    assert [row["id"] for row in sweep["candidates"]] == [100]
-    assert sweep["observed_green_by_path"] == {CI: "2026-09-08T22:05:56Z"}
-
-
-def test_a_cached_red_page_reports_only_observed_candidates(
-    env: dict[str, str],
-) -> None:
-    """Do not manufacture an unseen row or completeness from a page."""
-    _page(
-        env,
-        "failure",
-        _red(200, "2026-09-14T00:00:00Z"),
-        _red(100, "2026-09-01T00:00:00Z"),
+    result = subprocess.run(
+        runtime_command(SCRIPT), env=env, capture_output=True, text=True, check=False
     )
-    path = Path(env["RUNS_DIR"]) / f"failure-per_page-{PER_PAGE}.json"
-    path.write_text(json.dumps({"workflow_runs": [_red(100, "2026-09-01T00:00:00Z")]}))
-    _green(env, "ci.yaml", "2026-08-01T00:00:00Z")
 
-    sweep = _sweep(env)
-
-    assert [row["id"] for row in sweep["candidates"]] == [100]
+    assert result.returncode != 0, result.stdout
+    assert result.stdout == ""
 
 
 def test_a_later_green_closes_the_path(env: dict[str, str]) -> None:

@@ -34,7 +34,7 @@ def test_runtime_help_and_argument_errors() -> None:
         ["runtime", "token-usage"],
         ["runtime", "token-usage", "--harness", "other"],
         ["runtime", "codex", "auth", "prepare"],
-        ["runtime", "copy-session-tree", "source", "dest", "-1", "1"],
+        ["runtime", "copy-session-tree", "source", "dest", "--", "-1", "1"],
         ["runtime", "triage-batch", "dispatch"],
     ):
         result = runner.invoke(main, arguments)

@@ -1,10 +1,8 @@
-"""Tests for shell step bodies and workflow runtime operations.
+"""Tests for the tend-notifications pre-check (`notifications_check.main`).
 
-The composite actions' remaining shell steps under shared/steps/ and the
-generator's preflight scripts are all exercised at their runtime boundary.
-Shellcheck cannot catch runtime behavior, so shell steps run as commands;
-runtime Python runs against a fake `gh` and an injected clock. Shared Python
-step bodies live in tend.runtime.shared and are tested in shared/steps/.
+It runs against a fake `gh` and an injected clock. The closed-subject rule
+it applies, `_settled`, is tested on its own in
+shared/steps/test_notifications_closed_subjects.py.
 """
 
 from __future__ import annotations
@@ -21,17 +19,6 @@ import pytest
 from tend.runtime.shared import notifications_check
 
 from tests import GH_PREAMBLE, fake_bin, tool_path
-
-REPO_ROOT = Path(__file__).resolve().parents[2]
-
-
-def _calls(env: dict[str, str]) -> list[str]:
-    return Path(env["GH_CALLS"]).read_text().splitlines()
-
-
-def _comments(env: dict[str, str]) -> str:
-    """Every comment body the fake `gh` was handed on stdin, concatenated."""
-    return Path(env["COMMENT_BODIES"]).read_text()
 
 
 def _output(env: dict[str, str], key: str) -> str:
@@ -98,6 +85,17 @@ case "$1:$2" in
     emit '{"login":"test-bot","id":4242}'
     ;;
   api:graphql)
+    case "$*" in
+      # subject_activity's read: every subject is an open issue with no activity.
+      *issueOrPullRequest*)
+        emit '{"data": {"repository": {"issueOrPullRequest": {
+          "__typename": "Issue", "state": "OPEN",
+          "createdAt": "2026-01-01T00:00:00Z", "author": {"login": "someone"},
+          "comments": {"pageInfo": {"hasPreviousPage": false}, "nodes": []},
+          "timelineItems": {"pageInfo": {"hasPreviousPage": false}, "nodes": []}
+        }}}}'
+        exit 0 ;;
+    esac
     [ -z "${FAIL_PRS:-}" ] || exit 1
     emit "$(jq -c '{data: {search: {nodes: [.[] | .comments = {nodes: .comments}]}}}' "$PULLS_JSON")"
     ;;
@@ -189,7 +187,7 @@ def _write_json(env: dict[str, str], key: str, value: object) -> None:
     Path(env[key]).write_text(json.dumps(value))
 
 
-def test_notifications_check_reports_no_work_on_an_empty_inbox(
+def test_notifications_check_watches_the_repository_and_reports_no_work_on_an_empty_inbox(
     notifications_env: dict[str, str],
 ) -> None:
     result = _run_check(notifications_env)
@@ -201,6 +199,8 @@ def test_notifications_check_reports_no_work_on_an_empty_inbox(
     assert Path(notifications_env["SUBSCRIPTION_WRITES"]).read_text() == "put\n", (
         result.stdout + result.stderr
     )
+    calls = Path(notifications_env["GH_CALLS"]).read_text()
+    assert "-X PUT -F subscribed=true -F ignored=false" in calls
 
 
 def test_notifications_check_counts_a_complete_cutoff_snapshot_without_acknowledging(
@@ -515,18 +515,6 @@ def test_notifications_check_retries_a_failed_conflict_scan_next_cycle(
     assert result.returncode == 0, result.stderr
     assert _output(notifications_env, "conflict_count") == "0"
     assert "bot PR conflict scan failed" in result.stdout
-
-
-def test_notifications_check_enforces_repository_watching_every_cycle(
-    notifications_env: dict[str, str],
-) -> None:
-    result = _run_check(notifications_env)
-
-    assert result.returncode == 0, result.stderr
-    assert _output(notifications_env, "count") == "0"
-    assert Path(notifications_env["SUBSCRIPTION_WRITES"]).read_text() == "put\n"
-    calls = Path(notifications_env["GH_CALLS"]).read_text()
-    assert "-X PUT -F subscribed=true -F ignored=false" in calls
 
 
 def test_notifications_check_still_reads_the_queue_when_watching_repair_fails(
