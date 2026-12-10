@@ -172,6 +172,27 @@ def test_appends_to_the_open_tracker(gh: FakeGh) -> None:
     assert gh.called(*TRACKERS)
 
 
+@pytest.mark.parametrize("tracker_open", [False, True])
+def test_names_the_repository_on_every_issue_and_label_call(
+    gh: FakeGh, tracker_open: bool
+) -> None:
+    """`report-failure` can run before the job's checkout exists.
+
+    After a `setup-runtime` failure the working directory is not a git
+    repository, and a `gh issue`/`gh label` call left to infer the repository
+    from the remote fails before reaching the API, so no row is recorded.
+    """
+    if tracker_open:
+        _open_tracker(gh, 8)
+
+    assert report_failure.main() == 0
+    issue_calls = [c for c in gh.calls if c[0] in ("issue", "label")]
+    assert issue_calls
+    for call in issue_calls:
+        assert "--repo" in call, call
+        assert call[call.index("--repo") + 1] == "owner/repo", call
+
+
 def test_files_nothing_when_the_issue_list_cannot_be_read(
     gh: FakeGh, capsys: pytest.CaptureFixture[str]
 ) -> None:

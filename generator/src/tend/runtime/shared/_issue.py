@@ -48,6 +48,16 @@ def ref() -> str:
     return f"#{number}" if number else ""
 
 
+def _repo() -> str:
+    """The repository every call names explicitly.
+
+    ``gh`` otherwise infers it from the working directory's git remote, and
+    ``report-failure`` runs after a ``setup-runtime`` failure, before the job's
+    checkout exists, where that inference fails.
+    """
+    return os.environ["GITHUB_REPOSITORY"]
+
+
 def _run_url(run_id: Any) -> str:
     env = os.environ
     return (
@@ -88,7 +98,7 @@ def matching(label: str, title: str) -> list[int]:
         "issue",
         "list",
         "--repo",
-        os.environ["GITHUB_REPOSITORY"],
+        _repo(),
         "--author",
         "@me",
         "--label",
@@ -143,7 +153,15 @@ def ensure_label(label: str, description: str, color: str) -> None:
     """
     try:
         _common.gh(
-            "label", "create", label, "--description", description, "--color", color
+            "label",
+            "create",
+            label,
+            "--repo",
+            _repo(),
+            "--description",
+            description,
+            "--color",
+            color,
         )
     except subprocess.CalledProcessError:
         pass
@@ -155,6 +173,8 @@ def comment(number: int, body: str) -> None:
         "issue",
         "comment",
         str(number),
+        "--repo",
+        _repo(),
         "-F",
         "-",
         input=body if body.endswith("\n") else body + "\n",
@@ -168,7 +188,9 @@ def recorded_text(number: int) -> str:
     falls through to posting: a duplicate row is the cheaper loss.
     """
     try:
-        issue = _common.gh_json("issue", "view", str(number), "--json", "body,comments")
+        issue = _common.gh_json(
+            "issue", "view", str(number), "--repo", _repo(), "--json", "body,comments"
+        )
     except _common.GH_READ_FAILED:
         return ""
     bodies = [issue.get("body") or ""]
@@ -221,7 +243,17 @@ def create_and_reconcile(label: str, title: str, row: str, body: str) -> int | N
     toward an extra open record rather than scattered rows.
     """
     url = _common.gh(
-        "issue", "create", "--title", title, "--label", label, "-F", "-", input=body
+        "issue",
+        "create",
+        "--repo",
+        _repo(),
+        "--title",
+        title,
+        "--label",
+        label,
+        "-F",
+        "-",
+        input=body,
     ).strip()
     _common.log(label, f"filed {url}")
 
@@ -237,7 +269,7 @@ def create_and_reconcile(label: str, title: str, row: str, body: str) -> int | N
     except _common.GH_READ_FAILED:
         return mine
 
-    repo = os.environ["GITHUB_REPOSITORY"]
+    repo = _repo()
     keep: int | None = None
     for number in range(mine - 1, max(mine - PROBE_WINDOW - 1, 0), -1):
         try:
@@ -264,6 +296,8 @@ def create_and_reconcile(label: str, title: str, row: str, body: str) -> int | N
             "issue",
             "close",
             str(mine),
+            "--repo",
+            repo,
             "--comment",
             f"Duplicate of #{keep} (concurrent run); consolidating tracking there.",
         )
