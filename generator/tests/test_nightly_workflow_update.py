@@ -62,11 +62,15 @@ def test_a_stamp_only_regeneration_is_not_a_change(tmp_path: Path) -> None:
     assert nightly._staged_change(tmp_path)
 
 
+@pytest.mark.parametrize("compare_fails", [False, True])
 def test_prepare_persists_every_value_the_agent_and_ship_need(
     paths: dict[str, Path],
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
+    compare_fails: bool,
 ) -> None:
+    """A failed compare call leaves `upstream_commits` empty, which the
+    nightly skill reads as "describe only the version change"."""
     calls: list[tuple[tuple[str, ...], Path | None]] = []
     worktree = paths["TEND_WORKFLOW_WORKTREE"]
     paths["TEND_WORKFLOW_BODY"].write_text("stale body\n")
@@ -106,6 +110,8 @@ def test_prepare_persists_every_value_the_agent_and_ship_need(
         if args == ("api", "repos/owner/repo"):
             return {"default_branch": "main"}
         if args[:2] == ("api", "repos/max-sixty/tend/compare/1.2.3...1.2.4"):
+            if compare_fails:
+                raise subprocess.CalledProcessError(1, args)
             return {"commits": [{"commit": {"message": "Fix the runner\n\nBody"}}]}
         raise AssertionError(args)
 
@@ -124,7 +130,7 @@ def test_prepare_persists_every_value_the_agent_and_ship_need(
         "old_version": "1.2.3",
         "new_version": "1.2.4",
         "compare_url": "https://github.com/max-sixty/tend/compare/1.2.3...1.2.4",
-        "upstream_commits": ["Fix the runner"],
+        "upstream_commits": [] if compare_fails else ["Fix the runner"],
         "repository": "owner/repo",
         "existing_pr": None,
     }
@@ -160,6 +166,68 @@ def test_prepare_persists_every_value_the_agent_and_ship_need(
         args == ("git", "add", "-A", "--", ".github", ".config") and cwd == worktree
         for args, cwd in worktree_calls
     )
+
+
+def test_prepare_without_a_change_cleans_up_and_reports_none(
+    paths: dict[str, Path],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    calls: list[tuple[str, ...]] = []
+
+    def run(
+        *args: str, cwd: Path | None = None, check: bool = True
+    ) -> subprocess.CompletedProcess[str]:
+        calls.append(args)
+        return _result(args, "base\n" if args[:2] == ("git", "rev-parse") else "")
+
+    def json_call(*args: str, **_: object) -> object:
+        if args[:2] == ("pr", "list"):
+            return []
+        if args == ("api", "repos/owner/repo"):
+            return {"default_branch": "main"}
+        raise AssertionError(args)
+
+    monkeypatch.setattr(nightly, "_run", run)
+    monkeypatch.setattr(nightly._common, "gh_json", json_call)
+    monkeypatch.setattr(nightly._common, "repository", lambda: "owner/repo")
+
+    assert nightly.prepare() == 0
+
+    assert json.loads(capsys.readouterr().out) == {"changed": False}
+    assert not paths["TEND_WORKFLOW_STATE"].exists()
+    worktree = str(paths["TEND_WORKFLOW_WORKTREE"])
+    assert calls[-1] == ("git", "worktree", "remove", worktree, "--force")
+
+
+@pytest.mark.parametrize(
+    ("state", "body"),
+    [
+        pytest.param({"changed": False}, "Body.\n", id="unprepared"),
+        pytest.param({"worktree": "/elsewhere"}, "Body.\n", id="other-worktree"),
+        pytest.param(None, None, id="missing-body"),
+        pytest.param(None, "  \n", id="empty-body"),
+    ],
+)
+def test_ship_refuses_without_a_prepared_change_and_a_body(
+    paths: dict[str, Path],
+    monkeypatch: pytest.MonkeyPatch,
+    state: dict | None,
+    body: str | None,
+) -> None:
+    worktree = paths["TEND_WORKFLOW_WORKTREE"]
+    prepared = {"changed": True, "worktree": str(worktree), "title": "t"}
+    paths["TEND_WORKFLOW_STATE"].write_text(json.dumps(prepared | (state or {})))
+    if body is not None:
+        paths["TEND_WORKFLOW_BODY"].write_text(body)
+
+    def run(*args: str, **_: object) -> subprocess.CompletedProcess[str]:
+        raise AssertionError(args)
+
+    monkeypatch.setattr(nightly, "_run", run)
+    monkeypatch.setattr(nightly._common, "gh", run)
+
+    assert nightly.ship() == 2
 
 
 def test_prepare_notices_a_codeowners_only_change(
