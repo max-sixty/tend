@@ -191,7 +191,7 @@ def test_is_ours_takes_all_of_author_title_label_and_open(
 
 
 def test_recorded_text_reads_as_not_recorded_when_the_read_fails(
-    fake_gh: FakeGh,
+    fake_gh: FakeGh, actions_env: Path
 ) -> None:
     """A duplicate row is the cheaper loss, so a failed read falls through."""
     fake_gh.respond("issue", "view", with_=1)
