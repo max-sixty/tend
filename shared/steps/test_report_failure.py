@@ -172,9 +172,9 @@ def test_appends_to_the_open_tracker(gh: FakeGh) -> None:
     assert gh.called(*TRACKERS)
 
 
-@pytest.mark.parametrize("tracker_open", [False, True])
+@pytest.mark.parametrize("path", ["create", "append", "race"])
 def test_names_the_repository_on_every_issue_and_label_call(
-    gh: FakeGh, tracker_open: bool
+    gh: FakeGh, path: str
 ) -> None:
     """`report-failure` can run before the job's checkout exists.
 
@@ -182,10 +182,16 @@ def test_names_the_repository_on_every_issue_and_label_call(
     repository, and a `gh issue`/`gh label` call left to infer the repository
     from the remote fails before reaching the API, so no row is recorded.
     """
-    if tracker_open:
+    if path == "append":
         _open_tracker(gh, 8)
+    elif path == "race":
+        # A racing sibling, so this leg carries its row over and closes its own.
+        _probe(gh, 41)
+        _seen_by_the_guard(gh, body="run 999 row")
 
     assert report_failure.main() == 0
+    if path == "race":
+        assert gh.called("issue", "close", str(NEW_ISSUE)), gh.calls
     issue_calls = [c for c in gh.calls if c[0] in ("issue", "label")]
     assert issue_calls
     for call in issue_calls:
