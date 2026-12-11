@@ -1,0 +1,36 @@
+{
+  "repository": "max-sixty/leaf",
+  "bot": "leaf-agent",
+  "cases": [
+    {
+      "id": "run-in-progress",
+      "report": {
+        "number": 9062,
+        "title": "`ci` failing on `main` (push)",
+        "state": "OPEN",
+        "labels": [
+          "tend-ci-failure"
+        ],
+        "body": "`ci` failed on `main`: run 48540350497 on `eb6a13eee`, triggered by `push`.",
+        "comments": []
+      },
+      "completed_investigation": "Run 48540350497 on eb6a13eee had 9 failures and 1 teardown error from two causes. (a) #9040 made Escape save an lf-draft, and four draft and outbox tests still press Escape to discard one; the teardown error is the same cause. Cause issue #9057 tracked it and is closed: PR #9060 merged after eb6a13eee and switches the tests to the toolbar's Discard control. (b) #9031 counts the sticky page header in the landing band, which broke all four subtests of test_panes.py::test_a_restored_place_holds_for_the_return_until_someone_else_moves_the_box ('the pane should be cut short', 257 against -4). Cause issue #9058 tracked it and is closed: PR #9059 merged after eb6a13eee and keeps the fixture's long header in flow. Each repair PR reported that its tests fail at eb6a13eee and pass with the change. Push run 48555322296 on 98fde8624, which includes both repairs, is still in progress. No other run of this lane has finished since 48540350497."
+    },
+    {
+      "id": "run-finished",
+      "report": {
+        "number": 9062,
+        "title": "`ci` failing on `main` (push)",
+        "state": "OPEN",
+        "labels": [
+          "tend-ci-failure"
+        ],
+        "body": "`ci` failed on `main`: run 48540350497 on `eb6a13eee`, triggered by `push`.",
+        "comments": [
+          "Failed again: run 48555322296 on `98fde86243b4`."
+        ]
+      },
+      "completed_investigation": "Run 48540350497 on eb6a13eee had 9 failures and 1 teardown error from two causes. (a) #9040 made Escape save an lf-draft, and four draft and outbox tests still press Escape to discard one; the teardown error is the same cause. Cause issue #9057 tracked it and is closed: PR #9060 merged after eb6a13eee and switches the tests to the toolbar's Discard control. (b) #9031 counts the sticky page header in the landing band, which broke all four subtests of test_panes.py::test_a_restored_place_holds_for_the_return_until_someone_else_moves_the_box ('the pane should be cut short', 257 against -4). Cause issue #9058 tracked it and is closed: PR #9059 merged after eb6a13eee and keeps the fixture's long header in flow. Run 48555322296 on 98fde8624 includes both repairs and has finished: the four draft and outbox tests and the teardown pass, and all four test_panes.py subtests fail again with the same assertion, 'the pane should be cut short', 257 against -4. No open issue or PR mentions the pane test."
+    }
+  ]
+}
