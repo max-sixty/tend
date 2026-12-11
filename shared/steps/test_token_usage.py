@@ -59,9 +59,6 @@ CONTEXT_KEYS = (
     "number",
     "head_sha",
 )
-# The runner's own channels, which a test needs even with the rest of the
-# Actions environment stripped.
-GITHUB_FILE_VARS = ("GITHUB_OUTPUT", "GITHUB_ENV", "GITHUB_STEP_SUMMARY")
 
 
 def _assistant(msg_id: str, usage: dict[str, int], *, final: bool) -> dict[str, object]:
@@ -452,12 +449,6 @@ def test_claude_main_publishes_the_record_three_ways(
     """
     agent_home = tmp_path / "agent-home"
     _session_jsonl(agent_home / ".claude" / "projects")
-    # Every `GITHUB_*` rather than a list of the ones `run_context` reads:
-    # pytest itself runs under Actions in CI, and a hand-kept list goes stale
-    # the moment a key is added, silently reading the ambient value instead.
-    for name in [name for name in os.environ if name.startswith("GITHUB_")]:
-        if name not in GITHUB_FILE_VARS:
-            monkeypatch.delenv(name, raising=False)
     monkeypatch.delenv("INVOCATION_ID", raising=False)
     monkeypatch.setenv("AGENT_HOME", str(agent_home))
     monkeypatch.setenv("RUNNER_TEMP", str(tmp_path / "runner-temp"))
