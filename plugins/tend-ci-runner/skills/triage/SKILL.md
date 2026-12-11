@@ -93,12 +93,12 @@ When reproduction or diagnosis remains incomplete, follow **Retain engineering o
 
 *Any issue where a PR is reasonably likely to be merged.*
 
-Open a PR when a maintainer is reasonably likely to merge it; otherwise report the finding in Step 7. Weigh at least:
+Open a PR when a maintainer is reasonably likely to merge it; otherwise report the finding in Step 7. Decide first by what the change alters:
 
-- **What the issue is.** A reproduced bug usually clears the bar. A feature request can, when the repository's docs, tests, or neighbouring code settle how the behavior should work. An idea, or a request that leaves a product choice open, usually doesn't.
-- **Who is asking**, from the `author_association` read in Step 2 and the reporter's history in the repository. A maintainer's or regular contributor's request carries the project's direction; a feature request from a new user usually waits for a maintainer to endorse it. An issue the bot opened carries no maintainer direction: its `author_association` reflects the bot's write access.
+- **Within existing interfaces.** A defect against existing behavior, or a behavior-neutral cleanup (dead code, stale docs, duplicate helpers, test gaps), clears the bar whoever opened the issue, this bot included. For low-priority cleanups, check the bot's open PRs first: if earlier bot PRs have piled up or gone unreviewed well past the repository's usual review turnaround (not merely recent PRs still awaiting ordinary review), hold the cleanup rather than adding to the backlog.
+- **Adding or altering an interface.** New commands, APIs, flags, config formats, or user-visible behavior changes need direction unless the repository's instructions, docs, tests, or neighbouring code already settle how they should work. Read the project's instruction files to see which interfaces it protects and which are flexible; absent that, treat documented user-facing behavior as protected and internals as flexible. When direction is still open, weigh who is asking from the `author_association` read in Step 2 and the reporter's history: a maintainer or regular contributor carries project direction, while a new user's feature request, or an interface change in an issue this bot opened (its `author_association` reflects the bot's write access), waits for a maintainer.
 
-The change must also be verifiable. For a feature, a test of the new behavior that fails before the change, or a check the repository already runs over the edited files, stands in for the reproduction in `/tend-ci-runner:fix-a-bug`'s gates. Title a feature's commit and PR `feat:` rather than `fix:`.
+The change must also be verifiable. For a feature or cleanup, a test of the new behavior that fails before the change, or the checks the repository already runs over the edited files, stands in for the reproduction in `/tend-ci-runner:fix-a-bug`'s gates. Title a feature's commit and PR `feat:` rather than `fix:`.
 
 `/tend-ci-runner:fix-a-bug` carries the reproduction and verification gates and how to continue when they are not yet met. Read it before writing any fix.
 

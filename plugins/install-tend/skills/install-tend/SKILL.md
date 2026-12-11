@@ -131,7 +131,7 @@ question at 4 options, so a new area means grouping, not appending.
 - **Workflow config** — setup commands, workflow conditions, schedules, job
   permissions/timeouts, env vars (default: no overrides)
 - **Bot instructions overlay** — PR title format, labels, review routing,
-  target branch, nightly actions (default: a placeholder overlay)
+  target branch, maintenance scope, nightly actions (default: a placeholder overlay)
 - **README badge** — placement and style, or leaving it out (default:
   added, matching the README's existing badge style)
 - **Bot profile** — the avatar and the bio's stance line (default: the
@@ -602,10 +602,16 @@ preferences to capture in a multi-select question:
   prefix — and labels the bot should apply)
 - Review request routing (specific teams or people)
 - Target branch if not the default branch
-- Optional nightly actions (e.g., changelog maintenance — specify file and branch)
+- Project stage, protected interfaces, and maintenance scope (e.g., fixes-only
+  vs. cleanups), and optional nightly actions (e.g., changelog maintenance —
+  specify file and branch)
 
 For each selected item, follow up with a free-text ask to capture the
-specifics, then write them into the overlay. Otherwise create a
+specifics, then write them into the overlay. For stage and scope, offer 2–3
+lines drafted from the README, docs, and release history for the user to
+confirm: stage and protected interfaces belong in the instruction file both
+harnesses read (or in the overlay when the repository has none), while
+Tend-only maintenance scope belongs in the overlay. Otherwise create a
 placeholder:
 
 ```markdown
@@ -620,7 +626,7 @@ instruction file.
 ```
 
 Build commands, test commands, code style, and project structure belong in
-the project's `CLAUDE.md` or `AGENTS.md`; Tend reads the applicable project
+the instruction file both harnesses read; Tend reads the applicable project
 instructions like any other agent session.
 
 ## 5. README badge
