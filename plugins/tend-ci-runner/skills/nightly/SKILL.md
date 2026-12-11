@@ -288,14 +288,14 @@ gh pr list --state open --limit 200 --json number,title,headRefName
 
 That projection orients you; it does not clear a finding. It omits both states a prior rejection lives in — closed PRs, and the comment bodies of an open issue — so per finding, before writing code, run the searches under **Fetch the prior rejection before re-deriving a fix** in `/tend-ci-runner:open-pr`.
 
-The default action is a PR, not an issue. If there's a plausible fix, make it — explain uncertainty in the PR description.
+The default action is a PR, not an issue. If there's a plausible fix that clears the bar in **Step 6: Fix (conservative)** in `/tend-ci-runner:triage`, make it — explain uncertainty in the PR description. While the bot's earlier PRs sit unmerged with no maintainer attention, raise that bar: fix defects, and hold low-priority cleanups (neither open a PR nor file an issue for them) for the survey's next pass over the area.
 
-Group related findings by theme and complete the supported repairs. A finding that clears the bar for a PR but that this run doesn't fix — a reachable defect, dead code, a stale doc, a test gap — goes to an issue under item 2, or to a comment on an open issue that already covers it, carrying the evidence (a defect's reproduction) and what couldn't be verified. The Step 9 summary links those issues; it is not where such a finding lives.
+Group findings and size PRs and overflow issues per **Grouping changes** in `/tend-ci-runner:open-pr`. A finding that clears the bar but that this run doesn't fix goes to an issue per **Filing issues in this repo**, carrying the evidence (a defect's reproduction) and what couldn't be verified. The Step 9 summary links those issues; it is not where such a finding lives.
 
-For each finding:
+For each PR or issue:
 
 1. **Create a PR** — branch, fix and verify per `/tend-ci-runner:fix-a-bug`, commit, push per `/tend-ci-runner:push-commits`, create the PR per `/tend-ci-runner:open-pr`, then poll CI per `/tend-ci-runner:monitor-ci`. Complete the remaining work per **Complete the task before ending the turn** in `/tend-ci-runner:run-tend`; reviews arriving during verification follow `/tend-ci-runner:push-commits`. **Every bug fix must include a regression test that would have failed before the fix.** If a test is not feasible (e.g., pure documentation changes), note why in the PR description. When uncertain about the approach, explain the trade-offs in the description.
-2. **Create an issue only when there's no obvious fix** (per `/tend-ci-runner:open-pr`) — design questions, problems needing maintainer input, or findings requiring investigation beyond what the survey can provide.
+2. **Create an issue** (per **Filing issues in this repo** in `/tend-ci-runner:open-pr`) — for overflow work this session could not finish, or for interface/design decisions and problems requiring investigation beyond what the survey can provide.
 
 ## Optional steps
 

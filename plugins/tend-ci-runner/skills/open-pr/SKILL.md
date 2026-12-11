@@ -10,7 +10,7 @@ metadata:
 - [Filing issues in this repo](#filing-issues-in-this-repo)
 - [PR creation](#pr-creation)
 - [Creation allowance](#creation-allowance)
-- [Atomic PRs](#atomic-prs)
+- [Grouping changes](#grouping-changes)
 - [Keeping PR titles and descriptions current](#keeping-pr-titles-and-descriptions-current)
 
 ## Required skills
@@ -23,10 +23,11 @@ metadata:
 Where `tend-triage` is enabled (the default), a new issue starts a worker.
 Choose a direct PR when the repair is ready or keeping it here makes useful
 progress. Delegate independent repairs through issues when that lets a broader
-investigation or maintenance sweep progress in parallel. Give the worker the
-evidence and diagnosis already established, and reuse an existing repair owner.
-An issue also preserves work that needs a maintainer decision or verification
-this session cannot perform.
+investigation or maintenance sweep progress in parallel, splitting them per
+**Grouping changes** below. Give the worker the evidence and diagnosis already
+established, and reuse an existing repair owner. An issue also preserves verification this session cannot perform, and a decision
+that alters a protected interface; for a decision, state the choice and the
+default you would take.
 
 This governs your own repo only; filing into another repo follows `/tend-ci-runner:act-in-other-repos`.
 
@@ -106,9 +107,9 @@ What you find governs: a PR closed on the **code** leaves the fix available to r
 
 Tend's proxy limits new issues and PRs in this repository through one allowance. When it is exhausted, the refusal reports usage, the limit, a time to recheck and the tracker a maintainer can close to approve more. A refused creation leaves the session running: keep diagnosis, reviews, comments, existing branch repairs and issue closure moving. Record a refused creation and the remaining work on its existing issue or PR; a CI report still owes any cause whose issue could not be filed. Preserve a prepared fix on its branch when appropriate, and follow the ordinary recovery path in **Recover issue work** in `/tend-ci-runner:notifications`. When an exhausted allowance is the only remaining blocker, defer creation until usage expires or a maintainer approves more capacity; recheck the live allowance before retrying. Changing labels does not change the allowance.
 
-## Atomic PRs
+## Grouping changes
 
-Split unrelated changes into separate PRs — one concern per PR. If one change could be reverted without affecting the other, they belong in separate PRs.
+Group small, unambiguous changes generously by theme, such as a doc pass or code refinements (dead code, stale comments, clear helper consolidation) in one area; list each item in the body, and use separate commits where that makes an item easy to inspect or drop. Keep larger, higher-risk, or ambiguous changes and open questions in their own PR or issue, so a maintainer can merge the straightforward changes without first settling a contentious one.
 
 ## Keeping PR titles and descriptions current
 
