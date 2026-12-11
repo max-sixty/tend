@@ -400,7 +400,7 @@ uvx tend@latest check --fix --repo "$REPO"
 
 For public repositories, this also checks that an active Actions event policy
 allows every generated workflow using `pull_request_target`. GitHub's default
-restriction will block that event in affected repositories from December 2, 2026.
+restriction blocks that event in affected repositories from December 2, 2026.
 `--fix` creates a policy scoped to those workflow paths and their declared
 events when no applicable active event policy exists. It preserves existing
 repository and inherited restrictions; resolve a conflicting policy with its
@@ -430,7 +430,7 @@ The workflow check also rejects non-generated jobs with dynamic environment
 names or external or ref-qualified reusable workflows, because their use of
 the `tend` environment cannot be verified from the default-branch tree.
 
-Survey existing rulesets; skip any slot already covered:
+List the rulesets `--fix` reconciled alongside any the repo already had:
 
 ```bash
 gh api "repos/$REPO/rulesets" --jq '.[] | {name, target, enforcement}'
@@ -446,41 +446,17 @@ gh api graphql -f query='{repository(owner:"<owner>", name:"<repo>")
   {nodes{repositoryRoleDatabaseId repositoryRoleName}}}}}}'
 ```
 
-**Tag operations.** Same shape, applied to all tags. Pushing a new tag or
-moving an existing one becomes an admin operation; the bot can do
-neither. Skipping the "what pattern do your tags use?" question is
-deliberate: matching all tags removes a per-repo configuration choice
-and gives the chain a single, uniform rule.
-
-```bash
-gh api "repos/$REPO/rulesets" --method POST --input - << 'EOF'
-{
-  "name": "Tag operations",
-  "target": "tag",
-  "enforcement": "active",
-  "conditions": {
-    "ref_name": { "include": ["~ALL"], "exclude": [] }
-  },
-  "rules": [
-    { "type": "creation" },
-    { "type": "update" }
-  ],
-  "bypass_actors": [{
-    "actor_id": 5,
-    "actor_type": "RepositoryRole",
-    "bypass_mode": "exempt"
-  }]
-}
-EOF
-```
-
-`creation` blocks the bot from pushing a fresh admin-gated tag; `update`
-blocks rewriting an existing tag to point at a bot-controlled commit. The
-chain doesn't need `deletion` separately. Recreation is already blocked
-by `creation`, so a deleted tag can't be replaced with malicious code.
+**Tag operations.** The `Tag operations` ruleset `--fix` creates makes
+pushing a new tag or moving an existing one an admin operation; the bot can
+do neither. It matches all tags rather than asking which pattern the repo's
+tags use, so the chain has a single, uniform rule. It blocks `creation` and
+`update`: `creation` stops the bot pushing a fresh admin-gated tag, and
+`update` stops it rewriting an existing tag to point at a bot-controlled
+commit. It leaves out `deletion`, since `creation` already blocks
+recreation, so a deleted tag can't be replaced with malicious code.
 Bot-deleting an admin-pushed tag is brief availability damage at worst;
 repos that need stronger protection against published-tag deletion can
-add a no-bypass `deletion` ruleset (see the publisher uplift below).
+add a no-bypass `deletion` ruleset.
 
 **Immutable releases.** Enable this before the next release. It locks that
 release's assets and its associated tag, but not its body — a write-access
@@ -531,7 +507,7 @@ tag entry that leaves it out silently protects nothing. Prefer this
 explicit list to the "protected branches only" setting, which admits any
 branch carrying a *classic* protection rule — a set that grows as
 branches are created, and that excludes a branch protected by the
-ruleset above.
+`Merge access` ruleset `--fix` creates.
 
 Name required reviewers where no ref list fits — a deploy running from a
 ref no policy can name, such as a preview published from
@@ -693,7 +669,7 @@ Environment — a repo-level secret is readable by any workflow the repo
 runs, including one pushed to a branch, and the environment's deployment
 policy is what closes that. `tend check --fix` owns the environment's
 shape (it creates it and admits exactly the default branch and each
-`protected_branches` entry), so create it with:
+`protected_branches` entry that exists and is protected), so create it with:
 
 ```bash
 uvx tend@latest check --fix --repo "$REPO"

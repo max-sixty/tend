@@ -1,6 +1,6 @@
 # Parsing Codex session logs
 
-Use these recipes when the artifact is `codex-session-logs-*`. `$FILE` is
+Use these recipes when the artifact is `codex-session-logs*`. `$FILE` is
 the rollout JSONL path set in the skill's download step.
 
 Each JSONL line has a top-level `type`. The recipes below read
