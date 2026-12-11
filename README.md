@@ -22,7 +22,7 @@ To use Tend, a project needs:
 
 - A GitHub account for the agent (for example this project's is **[@tend-agent](https://www.github.com/tend-agent))**
 - One of:
-  - A Claude Max subscription (harness = "claude")
+  - A Claude Max subscription or an Anthropic API key (harness = "claude")
   - A ChatGPT Plus or Pro subscription (experimental), or an OpenAI API key
     (harness = "codex") — see
     [Codex (experimental alternative)](#codex-experimental-alternative).
@@ -179,8 +179,8 @@ this policy as we learn from use. Bot-merged default-branch code can also use
 generic credentials exposed by other jobs on that branch.
 
 **Workflow execution policy** — public repositories with Tend's review workflow
-need an active Actions event policy allowing its `pull_request_target` trigger before
-GitHub's default restriction is enforced from December 2, 2026. `tend check`
+need an active Actions event policy allowing its `pull_request_target` trigger, which
+GitHub's default restriction blocks from December 2, 2026. `tend check`
 verifies this; a repository administrator running `tend check --fix` creates
 a policy scoped to the generated workflows and their declared events. Existing
 repository and inherited restrictions remain in force.
@@ -314,8 +314,8 @@ schedules — are documented in
 Tend reads project instruction files (`AGENTS.md` or `CLAUDE.md`) like any Claude Code session — build commands, test commands, and project conventions go there.
 
 For tend-specific instructions, add a skill overlay at
-`.claude/skills/running-tend/SKILL.md`. Common uses: recording which CI
-how to diagnose a failing CI run, PR title conventions, label policies.
+`.claude/skills/running-tend/SKILL.md`. Common uses: which CI workflows
+matter and how to diagnose a failing run, PR title conventions, label policies.
 
 ## Harnesses
 

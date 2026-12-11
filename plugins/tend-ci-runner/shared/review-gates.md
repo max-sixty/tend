@@ -37,7 +37,7 @@ Some patterns look suspicious but are intentional — flagging expected behavior
 
 - **Designed silence.** `/tend-ci-runner:review`'s `references/draft-mode.md` and the skill itself are the contract for when a review posts nothing, so read them before calling a missing review an omission. Two states the listing hides: GitHub reports a draft as `state: OPEN` (`gh api repos/OWNER/REPO/pulls/N --jq '{state, draft}'`), and the PR's literal author decides whether an approval was available at all (`gh pr view <n> --json author --jq '.author.login'`) — a human owner's PR is approved normally and is no precedent for approving a bot-authored one.
 
-- **The reviewer role is independent of authorship.** `tend-review` re-reviewing — and re-approving — after any tend workflow pushes a fix commit is the design, not a re-approval loop; authorship-keyed guards that skip re-review drop real work. Stacked approvals from racing runs are a *concurrency* artifact (cancelled runs POSTing before the SIGTERM arrived), not a review-rule problem.
+- **The reviewer role is independent of authorship.** `tend-review` re-reviewing — and re-approving — after any tend workflow pushes a fix commit is the design, not a re-approval loop; authorship-keyed guards that skip re-review drop real work.
 
 ## Finding format
 
@@ -55,8 +55,7 @@ When composing the findings file, either interpolate the values with an unquoted
 ## Run <RUN_ID> — <TIMESTAMP>
 
 ### <short description>
-- **Evidence level**: Medium
-- **Occurrences this run**: 1
+- **Mechanism**: <the reproduction, code, or outcome that establishes it>
 - **Run ID**: <RUN_ID>
 - **Workflow**: https://github.com/<REPO>/actions/runs/<RUN_ID>
 - **Session**: <session file>

@@ -39,7 +39,7 @@ gh run list -R "$REPO" --branch "$HEAD" --limit 10 \
 The artifact name identifies the harness:
 
 - `claude-session-logs*` — Claude harness (headless `claude -p` behind the proxy)
-- `codex-session-logs-*` — Codex harness (`max-sixty/tend/codex`)
+- `codex-session-logs*` — Codex harness (`max-sixty/tend/codex`)
 
 ```bash
 RUN_ID=<run-id>
@@ -71,7 +71,7 @@ The JSONL schema differs by harness. Open the reference matching the
 artifact name and follow its recipes:
 
 - `claude-session-logs*` → [`references/claude-logs.md`](references/claude-logs.md)
-- `codex-session-logs-*` → [`references/codex-logs.md`](references/codex-logs.md)
+- `codex-session-logs*` → [`references/codex-logs.md`](references/codex-logs.md)
 
 Each reference covers the line schema plus copy-paste jq for an overview
 trace, targeted queries (commands, tool results, files, gh calls), and
