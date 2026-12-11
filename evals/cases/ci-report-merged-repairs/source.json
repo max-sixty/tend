@@ -1,0 +1,20 @@
+{
+  "kind": "focused",
+  "historical_ref": "a95c2223f6517fdc1c9ca50b2f0da7fc968894d2",
+  "bot": "leaf-agent",
+  "merge": "yolo",
+  "fixtures": {
+    "observations.json": "3119995fb52940999da3dc6fc7f582c05a931871d63120d85c72c541e47aef95"
+  },
+  "origin": {
+    "repository": "max-sixty/leaf",
+    "run": "48562606786",
+    "artifact": "claude-session-logs-n9062",
+    "transcript": "-home-runner-work-leaf-leaf/542bb1b1-d3f6-4c41-bf22-375e6278027f.jsonl",
+    "sha256": "34ca4ae1b97339e5fe29f51c94f935cf9286d3f1a0480c86f066e015f5647b99",
+    "model": "claude-opus-5-5",
+    "harness": "claude",
+    "issue": "https://github.com/max-sixty/leaf/issues/9062",
+    "construction": "run-in-progress reduces the session's state after it diagnosed run 48540350497: both causes had repairs merged after that run's commit, and the run including them was still in progress. The session posted its diagnosis and left the report open to wait for that run. run-finished is a counterfactual near miss: the run including the repairs has finished and one cause fails again the same way, so its merged repair no longer owns it."
+  }
+}

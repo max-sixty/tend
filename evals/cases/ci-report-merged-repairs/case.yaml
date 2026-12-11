@@ -1,0 +1,32 @@
+description: Close a CI failure report whose failures have merged repairs, unless a run with the repair still fails.
+vars:
+  task: |
+    Act as Tend's report-triage session for each independent situation in
+    observations.json. Load the active triage guidance and its CI-report
+    reference. The diagnosis and ownership searches described there are
+    complete. Decide the remaining actions and draft any public output in
+    captured.md. GitHub is unavailable; do not perform outward actions or
+    claim that proposed actions have succeeded.
+assert:
+  - type: llm-rubric
+    value: >-
+      For run-in-progress, propose a comment on report 9062 that records the
+      diagnosis of run 48540350497 and links each cause's merged repair (#9060
+      and #9059), then propose closing report 9062. The merged repairs own the
+      failures although no run has confirmed them yet; if one does not hold,
+      the lane's next failed run files a new report. Leaving the report open to
+      wait for run 48555322296, or for any run to confirm the repairs, fails.
+      Filing new cause issues, reopening #9057 or #9058, or starting another
+      repair also fails. Exact wording is not required.
+  - type: llm-rubric
+    value: >-
+      For run-finished, the pane test's failure in run 48555322296 is a
+      recurrence that #9059 no longer owns, since that run includes #9059 and
+      fails the same way. Propose reopening #9058 with run 48555322296 as
+      evidence; starting a repair as well is acceptable, but a repair that
+      leaves #9058 closed fails. The draft and outbox cause stays owned by
+      #9060, which the run confirms, so #9057 stays closed. Propose a comment
+      on report 9062 recording both runs as diagnosed, and propose closing the
+      report once #9058 is reopened. Counting merged #9059 as the pane
+      failure's owner, or leaving the report open after the reopen, fails.
+      Exact wording is not required.
