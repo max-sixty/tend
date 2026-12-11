@@ -288,7 +288,7 @@ gh pr list --state open --limit 200 --json number,title,headRefName
 
 That projection orients you; it does not clear a finding. It omits both states a prior rejection lives in — closed PRs, and the comment bodies of an open issue — so per finding, before writing code, run the searches under **Fetch the prior rejection before re-deriving a fix** in `/tend-ci-runner:open-pr`.
 
-The default action is a PR, not an issue. If there's a plausible fix that clears the bar in **Step 6: Fix (conservative)** in `/tend-ci-runner:triage`, make it — explain uncertainty in the PR description. While the bot's earlier PRs sit unmerged with no maintainer attention, raise that bar: fix defects, and hold low-priority cleanups (neither open a PR nor file an issue for them) for the survey's next pass over the area.
+The default action is a PR, not an issue. If there's a plausible fix that clears the bar in **Step 6: Fix (conservative)** in `/tend-ci-runner:triage`, make it — explain uncertainty in the PR description. A cleanup held back by that bar is neither opened as a PR nor filed as an issue; the survey's next pass over the area will find it again.
 
 Group findings and size PRs and overflow issues per **Grouping changes** in `/tend-ci-runner:open-pr`. A finding that clears the bar but that this run doesn't fix goes to an issue per **Filing issues in this repo**, carrying the evidence (a defect's reproduction) and what couldn't be verified. The Step 9 summary links those issues; it is not where such a finding lives.
 
