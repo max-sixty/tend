@@ -430,7 +430,7 @@ The workflow check also rejects non-generated jobs with dynamic environment
 names or external or ref-qualified reusable workflows, because their use of
 the `tend` environment cannot be verified from the default-branch tree.
 
-Survey existing rulesets; skip any slot already covered:
+List the rulesets `--fix` reconciled alongside any the repo already had:
 
 ```bash
 gh api "repos/$REPO/rulesets" --jq '.[] | {name, target, enforcement}'
