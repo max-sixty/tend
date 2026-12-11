@@ -6,13 +6,17 @@ canned responses and are recorded, and a test never puts a shim on ``PATH``.
 ``GITHUB_ENV``, ``GITHUB_STEP_SUMMARY``) at files under ``tmp_path``.
 ``actions_env`` sets the run and event variables a step reads to name itself.
 The doubles themselves live in ``_fakes.py`` so tests can import their types.
-Every test starts without ``TEND_ISSUE_NUMBER``, which a triage matrix job sets
-and which outranks the event payload as a step's subject.
+Every test starts without the variables a GitHub Actions runner sets
+(``GITHUB_*``, ``RUNNER_*``, ``ACTIONS_*``) and without ``TEND_ISSUE_NUMBER``,
+which a triage matrix job sets and which outranks the event payload as a step's
+subject. A test that needs one sets it, usually through ``actions_env``, so the
+suite behaves the same in CI as on a developer machine.
 """
 
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -20,9 +24,14 @@ from tend.runtime.shared import _common
 
 from _fakes import FakeGh, GithubFiles
 
+_RUNNER_PREFIXES = ("GITHUB_", "RUNNER_", "ACTIONS_")
+
 
 @pytest.fixture(autouse=True)
-def _no_matrix_issue(monkeypatch: pytest.MonkeyPatch) -> None:
+def _no_runner_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in list(os.environ):
+        if name.startswith(_RUNNER_PREFIXES):
+            monkeypatch.delenv(name)
     monkeypatch.delenv("TEND_ISSUE_NUMBER", raising=False)
 
 
