@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import subprocess
 import sys
 import tempfile
 import zipfile
 from datetime import datetime
+from functools import reduce
+from operator import add
 from pathlib import PurePosixPath
 from typing import Any
 
@@ -24,216 +27,182 @@ from tend.runtime.shared import _common
 # The most a page of the repository's artifact listing holds.
 ARTIFACT_PAGE = 100
 
-REPORT_JQ = r"""
-def sum(f): map(f) | add // 0;
-def pick(f): map(f // empty) | first;
+Row = dict[str, Any]
+TOKENS = (
+    "input_tokens",
+    "output_tokens",
+    "cache_creation_input_tokens",
+    "cache_read_input_tokens",
+)
 
-# Codex's `input_tokens` includes its cached input; Claude's excludes cache
-# reads. Recast a Codex record in Claude's shape so every column means the
-# same for both harnesses.
-def claude_shape:
-  if .harness == "codex"
-  then .cache_read_input_tokens = (.cached_input_tokens // 0)
-    | .input_tokens = (.input_tokens // 0) - .cache_read_input_tokens
-  else .
-  end;
 
-def run_entry:
-  {
-    run_id: .[0].run_id,
-    _order: .[0]._order,
-    workflow: .[0].workflow,
-    created_at: .[0].created_at,
-    repo: pick(.repo),
-    event: pick(.event),
-    number: pick(.number),
-    head_sha: pick(.head_sha),
-    input_tokens: sum(.input_tokens),
-    output_tokens: sum(.output_tokens),
-    cache_creation_input_tokens: sum(.cache_creation_input_tokens),
-    cache_read_input_tokens: sum(.cache_read_input_tokens),
-    turns: sum(.turns),
-    cost_usd: (if all(.[]; .harness == "codex") then null else sum(.cost_usd) end),
-    partial: (map(.partial // false) | any),
-    unpriced: (map(.harness == "codex" or (.partial // false)) | any)
-  }
-  | .subject = (
-      if .number then "#\(.number)"
-      elif .head_sha then .head_sha
-      else "?"
-      end
-    );
+def _number(value: float) -> float:
+    """Write whole computed amounts as JSON integers."""
+    return int(value) if int(value) == value else value
 
-def fmt:
-  if . >= 1000000 then "\(. / 100000 | floor | . / 10)M"
-  elif . >= 1000 then "\(. / 100 | floor | . / 10)K"
-  else "\(.)"
-  end;
 
-def usd:
-  ((. + 1e-12) * 100 | round / 100)
-  | tostring
-  | if test("\\.")
-    then split(".") | "\(.[0]).\((.[1] + "00")[:2])"
-    else . + ".00"
-    end
-  | "$" + .;
+def _usage(rows: list[Row]) -> Row:
+    # Keep a lone upload's JSON number. Add matrix costs in upload order
+    # because the per-run JSON exposes their unrounded sum.
+    def total(key: str) -> float:
+        values = [row[key] for row in rows if row.get(key) is not None]
+        return values[0] if len(values) == 1 else _number(reduce(add, values, 0))
 
-def floor_marker: if . then "+" else "" end;
-def short: .[:12];
-def pad($width): . + ((" " * ($width - length)) // "");
+    return {key: total(key) for key in (*TOKENS, "turns", "cost_usd")}
 
-def table($rows):
-  ($rows | transpose | map(map(length) | max)) as $widths
-  | $rows
-  | map(
-      . as $row
-      | [
-          range(0; $row | length) as $index
-          | $row[$index] | pad($widths[$index])
-        ]
-      | join("  ")
-      | sub(" +$"; "")
-    );
 
-def rollup:
-  {
-    n: length,
-    cost: sum(.cost_usd),
-    partial: (map(.partial) | any),
-    unpriced: (map(.unpriced) | any),
-    i: sum(.input_tokens),
-    o: sum(.output_tokens),
-    cc: sum(.cache_creation_input_tokens),
-    cr: sum(.cache_read_input_tokens)
-  };
+def _run(run: Row, jobs: list[Row]) -> Row:
+    # Codex includes cache reads in input. Give both harnesses Claude's columns.
+    for job in jobs:
+        if job["harness"] == "codex":
+            cached = job.get("cached_input_tokens") or 0
+            job["cache_read_input_tokens"] = cached
+            job["input_tokens"] = (job.get("input_tokens") or 0) - cached
+    context = {
+        key: next((job[key] for job in jobs if job.get(key) is not None), None)
+        for key in ("repo", "event", "number", "head_sha")
+    }
+    usage = _usage(jobs)
+    if all(job["harness"] == "codex" for job in jobs):
+        usage["cost_usd"] = None
+    partial = any(job.get("partial") for job in jobs)
+    return dict(
+        run_id=int(run["databaseId"]),
+        workflow=run["workflowName"],
+        created_at=run["createdAt"],
+        **context,
+        **usage,
+        partial=partial,
+        unpriced=partial or any(job["harness"] == "codex" for job in jobs),
+        subject=f"#{context['number']}"
+        if context["number"] is not None
+        else context["head_sha"] or "?",
+    )
 
-def cost_cell:
-  if .unpriced and .cost == 0 then "n/a"
-  else (.cost | usd) + (.unpriced | floor_marker)
-  end;
-def by_cost: sort_by(.cost, .cr) | reverse;
-def subjects:
-  group_by(.subject)
-  | map({key: (.[0].subject | short), workflows: (map(.workflow) | unique | join(","))} + rollup);
 
-def summary($since):
-  .totals as $totals
-  | .runs as $runs
-  | (if ($runs | length) > 0 and $totals.unpriced_runs == ($runs | length) and $totals.cost_usd == 0
-     then "n/a"
-     else "\($totals.cost_usd | usd)\($totals.unpriced_runs > 0 | floor_marker)"
-     end) as $cost_total
-  | [
-      "",
-      "\($runs | length) runs since \($since)",
-      "Total cost: \($cost_total)"
-        + (if $totals.unpriced_runs > 0
-           then " (\($totals.unpriced_runs) of \($runs | length) runs cost-unknown)"
-           else ""
-           end),
-      "Tokens: \($totals.input_tokens | fmt) in, \($totals.output_tokens | fmt) out, \($totals.cache_creation_input_tokens | fmt) cache-create, \($totals.cache_read_input_tokens | fmt) cache-read",
-      ""
+def _groups(runs: list[Row], field: str) -> list[Row]:
+    groups: dict[str, list[Row]] = {}
+    for run in runs:
+        groups.setdefault(run[field], []).append(run)
+    return [
+        dict(
+            key=key,
+            n=len(rows),
+            **_usage(rows),
+            unpriced=any(row["unpriced"] for row in rows),
+            workflows=",".join(sorted({row["workflow"] for row in rows})),
+        )
+        for key, rows in groups.items()
     ]
-  + table(
-      [["WORKFLOW", "RUNS", "COST", "INPUT", "OUTPUT", "CACHE-CREATE", "CACHE-READ"]]
-      + ($runs
-         | group_by(.workflow)
-         | map({key: .[0].workflow} + rollup)
-         | by_cost
-         | map([
-             .key,
-             (.n | tostring),
-             cost_cell,
-             (.i | fmt),
-             (.o | fmt),
-             (.cc | fmt),
-             (.cr | fmt)
-           ]))
-    )
-  + [""]
-  + table(
-      [["SUBJECT", "RUNS", "COST", "WORKFLOWS", "CACHE-READ"]]
-      + ($runs
-         | subjects
-         | by_cost
-         | .[:20]
-         | map([.key, (.n | tostring), cost_cell, .workflows, (.cr | fmt)]))
-    )
-  + [""]
-  + (if $totals.unpriced_runs > 0
-     then table(
-       [["COST-UNKNOWN", "RUNS", "CACHE-READ", "OUTPUT", "WORKFLOWS"]]
-       + ($runs
-          | map(select(.unpriced))
-          | subjects
-          | sort_by(.cr)
-          | reverse
-          | map([.key, (.n | tostring), (.cr | fmt), (.o | fmt), .workflows]))
-     ) + [""]
-     else []
-     end)
-  + table(
-      [["RUN", "WORKFLOW", "SUBJECT", "COST", "INPUT", "OUTPUT", "CACHE-CREATE", "CACHE-READ", "TIME"]]
-      + ($runs
-         | map([
-             (.run_id | tostring),
-             .workflow,
-             (.subject | short),
-             (if .unpriced and (.cost_usd == 0 or .cost_usd == null) then "n/a"
-              else (.cost_usd | usd) + (.unpriced | floor_marker)
-              end),
-             (.input_tokens | fmt),
-             (.output_tokens | fmt),
-             (.cache_creation_input_tokens | fmt),
-             (.cache_read_input_tokens | fmt),
-             .created_at[:16]
-           ]))
-    )
-  + [""]
-  + (($runs | map(.subject) | unique | length) as $count
-     | if $count > 20
-       then ["Subjects: showing 20 of \($count), ordered by reported cost then cached input; the JSON on stdout has them all."]
-       else []
-       end)
-  + (if $totals.unpriced_runs > 0
-     then ["COST-UNKNOWN lists Codex runs (whose cost is not reported) and incomplete Claude runs (whose cost is not recoverable). Their tokens are counted. A '+' marks a cost floor; 'n/a' means no priced runs contributed."]
-     else []
-     end)
-  + (if $totals.skipped_runs > 0
-     then ["\($totals.skipped_runs) run(s) have no readable session-logs artifact and are absent entirely. Omitted runs can include workflows that never started an agent session and workflows whose session logs were missing or unreadable."]
-     else []
-     end)
-  + ["Claude cost is at API list prices; Codex cost is not reported. Codex cached input is counted as cache-read, not input."]
-  | join("\n") + "\n";
 
-. as $input
-| ($input.jobs
-   | to_entries
-   | map(.value + {_order: .key} | claude_shape)
-   | group_by(.run_id)
-   | map(run_entry)
-   | sort_by(.created_at, ._order)
-   | group_by(.created_at)
-   | reverse
-   | (add // [])
-   | map(del(._order))) as $runs
-| {
-    runs: $runs,
-    totals: ($runs | {
-      input_tokens: sum(.input_tokens),
-      output_tokens: sum(.output_tokens),
-      cache_creation_input_tokens: sum(.cache_creation_input_tokens),
-      cache_read_input_tokens: sum(.cache_read_input_tokens),
-      turns: sum(.turns),
-      cost_usd: (sum(.cost_usd) | (. + 1e-12) * 100 | round / 100),
-      partial_runs: (map(select(.partial)) | length),
-      unpriced_runs: (map(select(.unpriced)) | length),
-      skipped_runs: $input.skipped
-    })
-  } as $report
-| {report: $report, summary: ($report | summary($input.since))}
-"""
+
+def _fmt(n: int) -> str:
+    if n >= 1_000_000:
+        return f"{n // 100_000 / 10:.1f}".removesuffix(".0") + "M"
+    if n >= 1_000:
+        return f"{n // 100 / 10:.1f}".removesuffix(".0") + "K"
+    return str(n)
+
+
+def _money(value: float) -> float:
+    return math.floor((value + 1e-12) * 100 + 0.5) / 100
+
+
+def _cost(row: Row) -> str:
+    if row["unpriced"] and not row["cost_usd"]:
+        return "n/a"
+    return f"${_money(row['cost_usd']):.2f}" + ("+" if row["unpriced"] else "")
+
+
+def _table(header: str, rows: list[list[Any]]) -> str:
+    cells = [header.split(), *(list(map(str, row)) for row in rows)]
+    widths = [max(map(len, column)) for column in zip(*cells, strict=True)]
+    line = "  ".join(f"{{:<{width}}}" for width in widths)
+    return "\n".join(line.format(*row).rstrip(" ") for row in cells) + "\n"
+
+
+def _summary(runs: list[Row], totals: Row, since: str) -> str:
+    def by_cost(row: Row) -> tuple[float, int, str]:
+        return row["cost_usd"], row["cache_read_input_tokens"], row["key"]
+
+    def counts(row: Row) -> list[str]:
+        return [_fmt(row[key]) for key in TOKENS]
+
+    unknown = totals["unpriced_runs"]
+    cost = f"${totals['cost_usd']:.2f}"
+    if unknown:
+        cost = "n/a" if unknown == len(runs) and not totals["cost_usd"] else cost + "+"
+        cost += f" ({unknown} of {len(runs)} runs cost-unknown)"
+    i, o, cc, cr = counts(totals)
+    workflows = sorted(_groups(runs, "workflow"), key=by_cost, reverse=True)
+    subjects = sorted(_groups(runs, "subject"), key=by_cost, reverse=True)
+    lines = [
+        f"\n{len(runs)} runs since {since}",
+        f"Total cost: {cost}",
+        f"Tokens: {i} in, {o} out, {cc} cache-create, {cr} cache-read\n",
+    ]
+    rows = [[r["key"], r["n"], _cost(r), *counts(r)] for r in workflows]
+    lines.append(
+        _table("WORKFLOW RUNS COST INPUT OUTPUT CACHE-CREATE CACHE-READ", rows)
+    )
+
+    rows = []
+    for r in subjects[:20]:
+        cached = _fmt(r["cache_read_input_tokens"])
+        rows.append([r["key"][:12], r["n"], _cost(r), r["workflows"], cached])
+    lines.append(_table("SUBJECT RUNS COST WORKFLOWS CACHE-READ", rows))
+
+    if unknown:
+        unpriced = _groups([r for r in runs if r["unpriced"]], "subject")
+        unpriced.sort(
+            key=lambda r: (r["cache_read_input_tokens"], r["key"]), reverse=True
+        )
+        rows = []
+        for r in unpriced:
+            cached, output = (
+                _fmt(r["cache_read_input_tokens"]),
+                _fmt(r["output_tokens"]),
+            )
+            rows.append([r["key"][:12], r["n"], cached, output, r["workflows"]])
+        lines.append(_table("COST-UNKNOWN RUNS CACHE-READ OUTPUT WORKFLOWS", rows))
+
+    rows = []
+    for r in runs:
+        identity = [r["run_id"], r["workflow"], r["subject"][:12]]
+        rows.append([*identity, _cost(r), *counts(r), r["created_at"][:16]])
+    lines.append(
+        _table(
+            "RUN WORKFLOW SUBJECT COST INPUT OUTPUT CACHE-CREATE CACHE-READ TIME", rows
+        )
+    )
+    if len(subjects) > 20:
+        lines.append(
+            f"Subjects: showing 20 of {len(subjects)}, ordered by reported cost then cached input; the JSON on stdout has them all."
+        )
+    if unknown:
+        lines.append(
+            "COST-UNKNOWN lists Codex runs (whose cost is not reported) and incomplete Claude runs (whose cost is not recoverable). Their tokens are counted. A '+' marks a cost floor; 'n/a' means no priced runs contributed."
+        )
+    if skipped := totals["skipped_runs"]:
+        lines.append(
+            f"{skipped} run(s) have no readable session-logs artifact and are absent entirely. Omitted runs can include workflows that never started an agent session and workflows whose session logs were missing or unreadable."
+        )
+    lines.append(
+        "Claude cost is at API list prices; Codex cost is not reported. Codex cached input is counted as cache-read, not input."
+    )
+    return "\n".join(lines) + "\n"
+
+
+def _report(runs: list[Row], *, skipped: int, since: str) -> tuple[Row, str]:
+    runs.sort(key=lambda run: run["created_at"], reverse=True)
+    totals = _usage(runs)
+    totals.update(
+        cost_usd=_number(_money(totals["cost_usd"])),
+        partial_runs=sum(r["partial"] for r in runs),
+        unpriced_runs=sum(r["unpriced"] for r in runs),
+        skipped_runs=skipped,
+    )
+    return {"runs": runs, "totals": totals}, _summary(runs, totals, since)
 
 
 def _json_documents(text: str) -> list[dict[str, Any]]:
@@ -344,17 +313,6 @@ def _usage_records(repo: str, artifact: dict[str, Any]) -> list[dict[str, Any]]:
             ]
 
 
-def _report(jobs: list[dict[str, Any]], *, skipped: int, since: str) -> dict[str, Any]:
-    result = subprocess.run(
-        ["jq", "-c", REPORT_JQ],
-        input=json.dumps({"jobs": jobs, "skipped": skipped, "since": since}),
-        stdout=subprocess.PIPE,
-        text=True,
-        check=True,
-    )
-    return json.loads(result.stdout)
-
-
 def main(completed_after: datetime, extra_prefixes: tuple[str, ...] = ()) -> int:
     since = stamp(completed_after)
     created_after = completed_after - CREATION_CUSHION
@@ -427,11 +385,9 @@ def main(completed_after: datetime, extra_prefixes: tuple[str, ...] = ()) -> int
         f"{len(logs_by_run)} of {len(runs_by_id)} runs...",
         file=sys.stderr,
     )
-    jobs: list[dict[str, Any]] = []
-    skipped = 0
+    runs: list[Row] = []
     for run_id, run in runs_by_id.items():
         if run_id not in logs_by_run:
-            skipped += 1
             continue
         try:
             run_jobs = [
@@ -450,16 +406,10 @@ def main(completed_after: datetime, extra_prefixes: tuple[str, ...] = ()) -> int
         ) as error:
             if not isinstance(error, subprocess.CalledProcessError):
                 print(f"{run_id}: unreadable token usage: {error}", file=sys.stderr)
-            skipped += 1
             continue
-        run_fields = {
-            "run_id": run_id,
-            "workflow": run["workflowName"],
-            "created_at": run["createdAt"],
-        }
-        jobs.extend({**record, **run_fields} for record in run_jobs)
+        runs.append(_run(run, run_jobs))
 
-    output = _report(jobs, skipped=skipped, since=since)
-    _common.dump(output["report"])
-    sys.stderr.write(output["summary"])
+    report, summary = _report(runs, skipped=len(runs_by_id) - len(runs), since=since)
+    _common.dump(report)
+    sys.stderr.write(summary)
     return 0
