@@ -414,10 +414,15 @@ def test_a_wrapped_outward_action_runs_only_on_a_stable_head(
 ) -> None:
     marker = tmp_path / "posted"
 
-    result = pr.run("--", BASH, "-c", 'echo posted > "$1"', "_", str(marker))
+    result = pr.run(
+        "--", BASH, "-c", 'echo posted > "$1"; echo \'{"id": 1}\'', "_", str(marker)
+    )
 
     assert result.returncode == 0, result.stderr
-    assert result.stdout == f"post: {pr.reviewed} is still the head you reviewed\n"
+    # The status goes to stderr, so the wrapped command's stdout stays
+    # parseable by a pipe such as `| jq`.
+    assert result.stderr == f"post: {pr.reviewed} is still the head you reviewed\n"
+    assert json.loads(result.stdout) == {"id": 1}
     assert marker.read_text() == "posted\n"
 
 
@@ -430,7 +435,8 @@ def test_a_wrapped_outward_action_does_not_retarget(
     result = pr.run("--", BASH, "-c", 'echo posted > "$1"', "_", str(marker))
 
     assert result.returncode == 0, result.stderr
-    assert result.stdout == f"skip: HEAD moved to {moved} before the outward action\n"
+    assert result.stdout == ""
+    assert result.stderr == f"skip: HEAD moved to {moved} before the outward action\n"
     assert not marker.exists()
     assert pr.pinned() == pr.reviewed
 
@@ -483,7 +489,8 @@ def test_edit_review_rejects_missing_or_different_orphan(
     )
 
     assert result.returncode == 0, result.stderr
-    assert result.stdout == (
+    assert result.stdout == ""
+    assert result.stderr == (
         f"skip: {pr.reviewed} cannot edit requested orphan review 999\n"
     )
     assert not marker.exists()
@@ -525,7 +532,8 @@ def test_ready_for_review_does_not_override_edit_review_identity(
     )
 
     assert result.returncode == 0, result.stderr
-    assert result.stdout == (
+    assert result.stdout == ""
+    assert result.stderr == (
         f"skip: {pr.reviewed} cannot edit requested orphan review 999\n"
     )
     assert not marker.exists()

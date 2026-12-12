@@ -4,7 +4,8 @@ The command prints ``post:`` when the outward action may proceed and ``skip:``
 when it must stop. If a compatible push moved the head, it also writes the
 incremental diff to a persistent temporary file and prints its path. Passing a
 command after ``--`` makes the check the final posting boundary; that form
-never retargets and propagates the command's exit status.
+never retargets, propagates the command's exit status, and writes its own
+status lines to stderr so the command's stdout reaches a pipe unmixed.
 
 ``start`` records one consistent initial snapshot and prepares the prior-review
 incremental, while ``post`` protects the final outward action. Keeping both in
@@ -24,7 +25,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import Any
+from typing import Any, TextIO
 
 from tend.runtime.ci import bot_review_state
 from tend.runtime.shared import _common
@@ -38,8 +39,8 @@ def _error(message: str) -> int:
     return 1
 
 
-def _skip(message: str) -> int:
-    print(f"skip: {message}")
+def _skip(message: str, stream: TextIO | None = None) -> int:
+    print(f"skip: {message}", file=stream or sys.stdout)
     return 0
 
 
@@ -208,6 +209,9 @@ def start(pr: str) -> int:
 def post(
     pr: str, *, edit_review: str | None = None, command: tuple[str, ...] = ()
 ) -> int:
+    # With a wrapped command, stdout belongs to that command, so a caller can
+    # pipe its output (a review POST's JSON) without parsing our status line.
+    report = sys.stderr if command else sys.stdout
     repo = _common.repository()
     pin_file = Path(
         os.environ.get("REVIEWED_HEAD_FILE", str(TEMP_DIR / "reviewed-head"))
@@ -228,13 +232,15 @@ def post(
     state = str(initial["state"])
     base_sha = str(initial["baseRefOid"])
     if state != "OPEN":
-        return _skip(f"PR is {state}")
+        return _skip(f"PR is {state}", report)
 
     retargeted = current_head != reviewed
     delta_file: str | None = None
     if retargeted:
         if command:
-            return _skip(f"HEAD moved to {current_head} before the outward action")
+            return _skip(
+                f"HEAD moved to {current_head} before the outward action", report
+            )
         subprocess.run(
             ["git", "fetch", "--no-tags", "--quiet", "origin", f"refs/pull/{pr}/head"],
             check=False,
@@ -250,7 +256,8 @@ def post(
         if ancestor.returncode == 1:
             return _skip(
                 f"cannot re-target onto {current_head} — {reviewed} is no longer "
-                "an ancestor; leaving it to the queued review"
+                "an ancestor; leaving it to the queued review",
+                report,
             )
         if ancestor.returncode:
             print(
@@ -268,7 +275,8 @@ def post(
     if review_state.get("head_sha") != reviewed:
         return _skip(
             "HEAD moved to "
-            f"{review_state.get('head_sha') or 'an unreadable value'} during the preflight"
+            f"{review_state.get('head_sha') or 'an unreadable value'} during the preflight",
+            report,
         )
 
     at_head = review_state.get("at_head")
@@ -286,7 +294,7 @@ def post(
     else:
         already = f"already carries a {at_head['state']} review {at_head['id']}"
     if already:
-        return _skip(f"{reviewed} {already}")
+        return _skip(f"{reviewed} {already}", report)
 
     final = _pr_view(pr, repo, "headRefOid,state")
     if not final or not all(final.get(key) for key in ("headRefOid", "state")):
@@ -294,9 +302,9 @@ def post(
     final_head = str(final["headRefOid"])
     final_state = str(final["state"])
     if final_state != "OPEN":
-        return _skip(f"PR is {final_state}")
+        return _skip(f"PR is {final_state}", report)
     if final_head != reviewed:
-        return _skip(f"HEAD moved to {final_head} during the preflight")
+        return _skip(f"HEAD moved to {final_head} during the preflight", report)
 
     if retargeted:
         output = (
@@ -306,8 +314,8 @@ def post(
     else:
         output = f"post: {reviewed} is still the head you reviewed\n"
     try:
-        sys.stdout.write(output)
-        sys.stdout.flush()
+        report.write(output)
+        report.flush()
     except OSError:
         return 1
     if retargeted:
