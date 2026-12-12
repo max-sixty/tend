@@ -1,8 +1,13 @@
+{% set skip_condition = "steps.check.outputs.count != '0' || steps.check.outputs.conflict_count != '0' || github.event_name == 'workflow_dispatch'" %}
+{% set prompt %}<<wf.prompt or cfg.default_prompt(name)>>
+
+Notification snapshot cutoff: ${{ steps.check.outputs.cutoff }}
+Possible conflicted bot PR count: ${{ steps.check.outputs.conflict_count }}{% endset %}
 <<header>>
 name: tend-notifications
 on:
   schedule:
-    - cron: "<<cron>>"
+    - cron: "<<wf.cron or '*/15 * * * *'>>"
   workflow_dispatch:
 
 jobs:
@@ -25,4 +30,4 @@ jobs:
           tend runtime notifications-check
 
 <<checkout(cfg, ref=cfg.default_branch, if_condition=skip_condition)>>
-<<setup>><<agent_step(cfg, block_input('prompt', prompt), if_condition=skip_condition)>>
+<<setup_yaml(cfg, skip_condition)>><<agent_step(cfg, block_input('prompt', prompt), if_condition=skip_condition)>>

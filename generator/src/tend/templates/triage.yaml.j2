@@ -1,4 +1,5 @@
-{%- set issue = '${{ matrix.issue }}' -%}
+{% set issue = '${{ matrix.issue }}' %}
+{% set prompt = wf.prompt.replace('{issue_number}', issue) or cfg.default_prompt(name, issue) %}
 <<header>>
 name: tend-triage
 # Keep the selected IDs visible before matrix jobs exist, including while queued.
@@ -44,7 +45,7 @@ jobs:
       cancel-in-progress: false
     strategy:
       fail-fast: false
-      max-parallel: <<max_parallel>>
+      max-parallel: <<wf.max_parallel>>
       matrix:
         issue: ${{ fromJSON(needs.select.outputs.issues) }}
     runs-on: ubuntu-24.04
@@ -58,7 +59,7 @@ jobs:
 <<react_eyes('issues/' ~ issue)>>
 
 <<checkout(cfg, ref=cfg.default_branch)>>
-<<setup>>
+<<setup_yaml(cfg)>>
 <<agent_step(cfg, block_input('prompt', prompt))>>
 
 <<unreact_eyes(cfg, 'issues/' ~ issue, if_condition='always()')>>

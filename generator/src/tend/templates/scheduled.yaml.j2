@@ -1,8 +1,9 @@
+{% set prompt = wf.prompt or cfg.default_prompt(name) %}
 <<header>>
 name: tend-<<name>>
 on:
   schedule:
-    - cron: "<<cron>>"
+    - cron: "<<wf.cron or default_cron>>"
   workflow_dispatch:
 
 jobs:
@@ -15,5 +16,5 @@ jobs:
     steps:
 <<setup_tend_runtime()>>
 <<checkout(cfg, ref=cfg.default_branch)>>
-<<setup>>
+<<setup_yaml(cfg)>>
 <<agent_step(cfg, block_input('prompt', prompt))>>

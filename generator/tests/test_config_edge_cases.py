@@ -472,10 +472,7 @@ def test_empty_bot_name_rejected(tmp_path: Path) -> None:
 
 
 def test_empty_cron(tmp_path: Path) -> None:
-    """cron: '' -- the cron field falls back to empty, which the
-    _generate_scheduled function handles via
-    `wf.cron or _SCHEDULED_DEFAULT_CRON[name]`.
-    Empty string is falsy, so it correctly falls back to the default."""
+    """An empty cron uses the workflow's default schedule."""
     path = _write_config(
         tmp_path,
         dedent("""\
