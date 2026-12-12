@@ -23,20 +23,21 @@ from tend.config import (
     OPENAI_KEY_SECRET,
     STANDARD_WORKFLOWS,
     Config,
+    WorkflowConfig,
 )
 from tend.runtime.shared import ci_failure_report
 from tend.workflows import (
     CODEOWNERS_BEGIN,
     CODEOWNERS_END,
-    GENERATORS,
     TEND_ENABLED_CONDITION,
+    GeneratedWorkflow,
     _deep_merge,
+    _render_standard,
     codeowners_config,
     control_plane_block,
     generate_all,
     generate_codex_auth_refresh,
     generate_install_test,
-    generate_mention,
     generate_mention_relay,
     release,
 )
@@ -52,8 +53,8 @@ def _minimal_config(tmp_path: Path, extra: str = "") -> Path:
     return cfg
 
 
-def test_standard_workflow_registry_matches_the_generators() -> None:
-    assert STANDARD_WORKFLOWS == set(GENERATORS)
+def _standard(cfg: Config, name: str) -> GeneratedWorkflow:
+    return _render_standard(cfg, name, cfg.workflows.get(name, WorkflowConfig()))
 
 
 @pytest.mark.parametrize("ref", ["main", "0.2", "0.2.9.1", "v0.2.9", "1.².3", ""])
@@ -290,7 +291,7 @@ def test_local_setup_action_keeps_runner_checkout_stable(
     """PR topology is selected only inside the harness's sandbox."""
     extra = "setup:\n  - uses: ./.github/actions/tend-setup\n"
     cfg = Config.load(_minimal_config(tmp_path, extra))
-    steps = yaml.safe_load(GENERATORS[name](cfg).content)["jobs"][job]["steps"]
+    steps = yaml.safe_load(_standard(cfg, name).content)["jobs"][job]["steps"]
     checkouts = [
         step
         for step in steps
@@ -661,7 +662,7 @@ def test_operational_secrets_imply_environment(tmp_path: Path) -> None:
     # the next generator with a config precondition would otherwise drop out
     # of this invariant as silently as ci-failures would.
     assert {wf.filename for wf in generated} == {
-        f"tend-{name}.yaml" for name in GENERATORS
+        f"tend-{name}.yaml" for name in STANDARD_WORKFLOWS
     } | {
         "tend-mention-relay.yaml",
         "tend-install-test.yaml",
@@ -719,10 +720,8 @@ _PROMPT_WORKFLOWS = {
 
 
 def test_prompt_workflow_matrix_covers_every_generator() -> None:
-    """Pin the matrix below to the registry, so a new prompt-bearing workflow
-    cannot join `GENERATORS` and skip it — and so `mention`'s exclusion stays a
-    decision on the record rather than an omission."""
-    assert set(_PROMPT_WORKFLOWS) == set(GENERATORS) - {"mention"}
+    """Only mention composes its prompt entirely from the triggering event."""
+    assert set(_PROMPT_WORKFLOWS) == set(STANDARD_WORKFLOWS) - {"mention"}
 
 
 def test_mention_rejects_a_prompt_override(tmp_path: Path) -> None:
@@ -1521,7 +1520,7 @@ def test_mention_verify_wires_every_variable_the_gate_reads(tmp_path: Path) -> N
     COMMENT_AUTHOR reads as "not the bot", a missing PR_URL as "an issue, not a
     PR" — silently, on a green job."""
     cfg = Config.load(_minimal_config(tmp_path))
-    data = yaml.safe_load(generate_mention(cfg).content)
+    data = yaml.safe_load(_standard(cfg, "mention").content)
     check_step = next(
         s for s in data["jobs"]["verify"]["steps"] if s.get("id") == "check"
     )
@@ -1605,7 +1604,7 @@ def test_setup_before_pr_checkout_in_mention(tmp_path: Path) -> None:
 def test_mention_handle_has_queue_delay(tmp_path: Path) -> None:
     """Handle job computes queue delay so the prompt can detect stale triggers."""
     cfg = Config.load(_minimal_config(tmp_path, "setup:\n  - run: sleep 0\n"))
-    mention = generate_mention(cfg)
+    mention = _standard(cfg, "mention")
     handle_steps = yaml.safe_load(mention.content)["jobs"]["handle"]["steps"]
     delay_steps = [s for s in handle_steps if s.get("id") == "delay"]
     assert len(delay_steps) == 1, "handle job must have a queue delay step"
@@ -1629,7 +1628,7 @@ def test_mention_queue_delay_captures_job_start_before_bootstrap(
     tmp_path: Path,
 ) -> None:
     cfg = Config.load(_minimal_config(tmp_path))
-    steps = yaml.safe_load(generate_mention(cfg).content)["jobs"]["handle"]["steps"]
+    steps = yaml.safe_load(_standard(cfg, "mention").content)["jobs"]["handle"]["steps"]
     assert steps[0]["run"] == 'echo "TEND_JOB_STARTED_AT=$(date +%s)" >> "$GITHUB_ENV"'
     assert steps[1]["uses"] == f"max-sixty/tend/setup-runtime@{ACTION_VERSION}"
     delay = next(step for step in steps if step.get("id") == "delay")
@@ -1640,7 +1639,7 @@ def test_mention_prompt_omits_delay_when_empty(tmp_path: Path) -> None:
     """Prompt preamble must not hardcode delay text — it should be conditional
     so an empty seconds output doesn't produce broken prose like 's after'."""
     cfg = Config.load(_minimal_config(tmp_path))
-    prompt = agent_prompt(generate_mention(cfg).content)
+    prompt = agent_prompt(_standard(cfg, "mention").content)
     # The delay text must be inside a format() conditional, not hardcoded
     assert "${{ steps.delay.outputs.seconds && format('This job started {0}s" in (
         " ".join(prompt.split())
@@ -1660,7 +1659,7 @@ def test_mention_invokes_its_workflow_skill(tmp_path: Path, harness: str) -> Non
     repairs. Both harnesses must load the workflow that interprets the event.
     """
     cfg = Config.load(_minimal_config(tmp_path, f"harness: {harness}\n"))
-    prompt = agent_prompt(generate_mention(cfg).content)
+    prompt = agent_prompt(_standard(cfg, "mention").content)
     assert prompt.startswith(cfg.default_prompt("mention"))
 
 
@@ -1988,12 +1987,11 @@ def test_no_extras_output_unchanged(tmp_path: Path) -> None:
     """Without extras, generate_all() output matches direct generator output."""
     cfg = Config.load(_minimal_config(tmp_path))
     via_all = {wf.filename: wf.content for wf in generate_all(cfg)}
-    for gen_fn in GENERATORS.values():
-        wf = gen_fn(cfg)
-        if wf.filename in via_all:
-            assert via_all[wf.filename] == wf.content, (
-                f"{wf.filename}: generate_all() changed output without extras"
-            )
+    for name in STANDARD_WORKFLOWS:
+        wf = _standard(cfg, name)
+        assert via_all[wf.filename] == wf.content, (
+            f"{wf.filename}: generate_all() changed output without extras"
+        )
 
 
 def test_job_extras_replace_if_for_skip_review_label(tmp_path: Path) -> None:
@@ -2100,15 +2098,15 @@ def _extra_for(name: str) -> str:
     return ""
 
 
-@pytest.mark.parametrize("name", GENERATORS)
+@pytest.mark.parametrize("name", STANDARD_WORKFLOWS)
 def test_workflow_minimal_regtest(regtest: object, tmp_path: Path, name: str) -> None:
     """Snapshot each workflow's full YAML with minimal config."""
     cfg = Config.load(_minimal_config(tmp_path, _extra_for(name)))
-    wf = GENERATORS[name](cfg)
+    wf = _standard(cfg, name)
     print(wf.content, end="", file=regtest)  # type: ignore[arg-type]
 
 
-@pytest.mark.parametrize("name", GENERATORS)
+@pytest.mark.parametrize("name", STANDARD_WORKFLOWS)
 def test_workflow_with_setup_regtest(
     regtest: object, tmp_path: Path, name: str
 ) -> None:
@@ -2118,7 +2116,7 @@ def test_workflow_with_setup_regtest(
     if extra_cfg:
         extra += extra_cfg
     cfg = Config.load(_minimal_config(tmp_path, extra))
-    wf = GENERATORS[name](cfg)
+    wf = _standard(cfg, name)
     print(wf.content, end="", file=regtest)  # type: ignore[arg-type]
 
 
@@ -2129,12 +2127,12 @@ def test_workflow_with_local_setup_regtest(
     """Local setup composites keep one stable runner checkout through POST."""
     extra = "setup:\n  - uses: ./.github/actions/tend-setup\n"
     cfg = Config.load(_minimal_config(tmp_path, extra))
-    wf = GENERATORS[name](cfg)
+    wf = _standard(cfg, name)
     print(wf.content, end="", file=regtest)  # type: ignore[arg-type]
 
 
 def test_mention_relay_regtest(regtest: object, tmp_path: Path) -> None:
-    """Snapshot tend-mention-relay, which is not in `GENERATORS`."""
+    """Snapshot tend-mention-relay, which is not in `STANDARD_WORKFLOWS`."""
     cfg = Config.load(_minimal_config(tmp_path))
     print(generate_mention_relay(cfg).content, end="", file=regtest)  # type: ignore[arg-type]
 
@@ -2185,19 +2183,19 @@ def test_extras_apply_path_regtest(regtest: object, tmp_path: Path) -> None:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("name", GENERATORS)
+@pytest.mark.parametrize("name", STANDARD_WORKFLOWS)
 def test_workflow_minimal_codex_regtest(
     regtest: object, tmp_path: Path, name: str
 ) -> None:
     """Snapshot the Codex-harness variant of every workflow."""
     extra = "harness: codex\n" + _extra_for(name)
     cfg = Config.load(_minimal_config(tmp_path, extra))
-    wf = GENERATORS[name](cfg)
+    wf = _standard(cfg, name)
     print(wf.content, end="", file=regtest)  # type: ignore[arg-type]
 
 
 # ---------------------------------------------------------------------------
-# Install test workflow (not in GENERATORS — only generated via --with-install-test)
+# Install test workflow (not in STANDARD_WORKFLOWS — only generated via --with-install-test)
 # ---------------------------------------------------------------------------
 
 

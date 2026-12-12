@@ -1,3 +1,5 @@
+{% set pr = '${{ github.event.pull_request.number }}' %}
+{% set prompt = wf.prompt.replace('{pr_number}', pr) or cfg.default_prompt(name, pr) %}
 <<header>>
 name: tend-review
 on:
@@ -27,7 +29,7 @@ jobs:
       # local actions' POST chains; the harness moves the agent's view of it to
       # the PR's topology.
 <<checkout(cfg)>>
-<<setup>>
+<<setup_yaml(cfg)>>
 <<agent_step(cfg, block_input('prompt', prompt), checkout_mode='review', base_branch='${{ github.event.pull_request.base.ref }}')>>
 
 <<unreact_eyes(cfg, 'issues/${{ github.event.pull_request.number }}', if_condition='always()')>>

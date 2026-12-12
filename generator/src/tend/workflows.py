@@ -8,7 +8,7 @@ import io
 import re
 import sys
 import textwrap
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 from dataclasses import dataclass
 from importlib.metadata import version
 
@@ -28,6 +28,7 @@ from tend.config import (
     CODEX_REFRESH_PAT_SECRET,
     MEMORY_GIST_SECRET,
     OPENAI_KEY_SECRET,
+    STANDARD_WORKFLOWS,
     Config,
     WorkflowConfig,
     effective_model,
@@ -278,7 +279,7 @@ def _setup_yaml(cfg: Config, condition: str = "") -> str:
     """Render setup steps as YAML at column 6.
 
     Returns empty string when no steps, or newline-prefixed block when present,
-    so templates can write `<<setup>>` without extra blank lines.
+    so templates can write `<<setup_yaml(cfg)>>` without extra blank lines.
 
     When *condition* is set, every step is gated on it. A step's own `if:`
     narrows that guard instead of replacing it. Both expressions are
@@ -301,6 +302,9 @@ def _setup_yaml(cfg: Config, condition: str = "") -> str:
     return "\n" + textwrap.indent(buf.getvalue().rstrip(), "    ") + "\n"
 
 
+_JINJA.globals["setup_yaml"] = _setup_yaml
+
+
 @dataclass
 class GeneratedWorkflow:
     filename: str
@@ -308,12 +312,12 @@ class GeneratedWorkflow:
 
 
 # ---------------------------------------------------------------------------
-# Review
+# Standard workflows
 # ---------------------------------------------------------------------------
 
 
 def _effective_cfg(cfg: Config, wf: WorkflowConfig) -> Config:
-    """Return cfg, or a shallow clone with workflow overrides applied.
+    """Return cfg with the workflow's overrides applied.
 
     Per-workflow `harness`, `model`, `effort`, and `args` let a consumer trial
     a different harness on one workflow (e.g. codex on nightly only) without
@@ -321,60 +325,34 @@ def _effective_cfg(cfg: Config, wf: WorkflowConfig) -> Config:
     model with it. Validation happens in `Config.load`; this helper just
     produces the effective config the renderer sees.
     """
-    if (
-        wf.harness is None
-        and wf.model is None
-        and wf.effort is None
-        and wf.args is None
-    ):
-        return cfg
-    updates = {}
-    if wf.harness is not None:
-        updates["harness"] = wf.harness
-    if wf.harness is not None or wf.model is not None:
-        updates["model"] = effective_model(cfg.harness, cfg.model, wf.harness, wf.model)
-    if wf.effort is not None:
-        updates["effort"] = wf.effort
-    if wf.args is not None:
-        updates["args"] = wf.args
-    return dataclasses.replace(cfg, **updates)
-
-
-_REVIEW_TMPL = _JINJA.get_template("review.yaml.j2")
-
-
-def generate_review(cfg: Config) -> GeneratedWorkflow:
-    wf = cfg.workflows.get("review", WorkflowConfig())
-    eff = _effective_cfg(cfg, wf)
-    prompt = (wf.prompt or eff.default_prompt("review", "{pr_number}")).replace(
-        "{pr_number}", "${{ github.event.pull_request.number }}"
+    return dataclasses.replace(
+        cfg,
+        harness=wf.harness if wf.harness is not None else cfg.harness,
+        model=effective_model(cfg.harness, cfg.model, wf.harness, wf.model),
+        effort=wf.effort if wf.effort is not None else cfg.effort,
+        args=wf.args if wf.args is not None else cfg.args,
     )
 
-    content = _REVIEW_TMPL.render(
-        cfg=eff,
-        setup=_setup_yaml(eff),
-        prompt=prompt,
+
+# Default cron times target Anthropic's off-peak hours (outside weekday
+# 8am–2pm ET / 12:00–18:00 UTC). Non-round minutes avoid thundering herd.
+_SCHEDULED_DEFAULT_CRON = {
+    "nightly": "17 6 * * *",
+    "weekly": "17 9 * * 0",
+    "review-runs": "47 7 * * *",
+}
+
+
+def _render_standard(cfg: Config, name: str, wf: WorkflowConfig) -> GeneratedWorkflow:
+    default_cron = _SCHEDULED_DEFAULT_CRON.get(name)
+    template = "scheduled" if default_cron else name
+    content = _JINJA.get_template(f"{template}.yaml.j2").render(
+        cfg=_effective_cfg(cfg, wf),
+        name=name,
+        wf=wf,
+        default_cron=default_cron,
     )
-    return GeneratedWorkflow(filename="tend-review.yaml", content=content)
-
-
-# ---------------------------------------------------------------------------
-# Mention
-# ---------------------------------------------------------------------------
-
-
-_MENTION_TMPL = _JINJA.get_template("mention.yaml.j2")
-
-
-def generate_mention(cfg: Config) -> GeneratedWorkflow:
-    wf = cfg.workflows.get("mention", WorkflowConfig())
-    eff = _effective_cfg(cfg, wf)
-
-    content = _MENTION_TMPL.render(
-        cfg=eff,
-        setup=_setup_yaml(eff),
-    )
-    return GeneratedWorkflow(filename="tend-mention.yaml", content=content)
+    return GeneratedWorkflow(filename=f"tend-{name}.yaml", content=content)
 
 
 _MENTION_RELAY_TMPL = _JINJA.get_template("mention-relay.yaml.j2")
@@ -383,30 +361,6 @@ _MENTION_RELAY_TMPL = _JINJA.get_template("mention-relay.yaml.j2")
 def generate_mention_relay(cfg: Config) -> GeneratedWorkflow:
     content = _MENTION_RELAY_TMPL.render(cfg=cfg)
     return GeneratedWorkflow(filename="tend-mention-relay.yaml", content=content)
-
-
-# ---------------------------------------------------------------------------
-# Triage
-# ---------------------------------------------------------------------------
-
-
-_TRIAGE_TMPL = _JINJA.get_template("triage.yaml.j2")
-
-
-def generate_triage(cfg: Config) -> GeneratedWorkflow:
-    wf = cfg.workflows.get("triage", WorkflowConfig())
-    eff = _effective_cfg(cfg, wf)
-    prompt = (wf.prompt or eff.default_prompt("triage", "{issue_number}")).replace(
-        "{issue_number}", "${{ matrix.issue }}"
-    )
-
-    content = _TRIAGE_TMPL.render(
-        cfg=eff,
-        setup=_setup_yaml(eff),
-        prompt=prompt,
-        max_parallel=wf.max_parallel,
-    )
-    return GeneratedWorkflow(filename="tend-triage.yaml", content=content)
 
 
 # ---------------------------------------------------------------------------
@@ -455,76 +409,8 @@ def generate_land(cfg: Config) -> GeneratedWorkflow:
     # on the review's harness, model, effort and arguments, whose credentials
     # the install already provisions.
     eff = _effective_cfg(cfg, cfg.workflows.get("review", WorkflowConfig()))
-    content = _LAND_TMPL.render(
-        cfg=eff,
-        setup_current=_setup_yaml(eff, "steps.current.outputs.current == 'true'"),
-    )
+    content = _LAND_TMPL.render(cfg=eff)
     return GeneratedWorkflow(filename="tend-land.yaml", content=content)
-
-
-# ---------------------------------------------------------------------------
-# Scheduled (nightly, weekly)
-# ---------------------------------------------------------------------------
-
-
-_SCHEDULED_TMPL = _JINJA.get_template("scheduled.yaml.j2")
-
-
-# Default cron times target Anthropic's off-peak hours (outside weekday
-# 8am–2pm ET / 12:00–18:00 UTC). Non-round minutes avoid thundering herd.
-_SCHEDULED_DEFAULT_CRON = {
-    "nightly": "17 6 * * *",
-    "weekly": "17 9 * * 0",
-    "review-runs": "47 7 * * *",
-}
-
-
-def _generate_scheduled(cfg: Config, name: str) -> GeneratedWorkflow:
-    wf = cfg.workflows.get(name, WorkflowConfig())
-    eff = _effective_cfg(cfg, wf)
-    cron = wf.cron or _SCHEDULED_DEFAULT_CRON[name]
-    prompt = wf.prompt or eff.default_prompt(name)
-
-    content = _SCHEDULED_TMPL.render(
-        cfg=eff,
-        name=name,
-        cron=cron,
-        setup=_setup_yaml(eff),
-        prompt=prompt,
-    )
-    return GeneratedWorkflow(filename=f"tend-{name}.yaml", content=content)
-
-
-_NOTIFICATIONS_TMPL = _JINJA.get_template("notifications.yaml.j2")
-
-
-def generate_notifications(cfg: Config) -> GeneratedWorkflow:
-    wf = cfg.workflows.get("notifications", WorkflowConfig())
-    eff = _effective_cfg(cfg, wf)
-    cron = wf.cron or "*/15 * * * *"
-    prompt = wf.prompt or eff.default_prompt("notifications")
-    prompt = (
-        f"{prompt}\n\n"
-        "Notification snapshot cutoff: "
-        "${{ steps.check.outputs.cutoff }}\n"
-        "Possible conflicted bot PR count: "
-        "${{ steps.check.outputs.conflict_count }}"
-    )
-
-    skip_condition = (
-        "steps.check.outputs.count != '0' || "
-        "steps.check.outputs.conflict_count != '0' || "
-        "github.event_name == 'workflow_dispatch'"
-    )
-
-    content = _NOTIFICATIONS_TMPL.render(
-        cfg=eff,
-        cron=cron,
-        skip_condition=skip_condition,
-        setup=_setup_yaml(eff, condition=skip_condition),
-        prompt=prompt,
-    )
-    return GeneratedWorkflow(filename="tend-notifications.yaml", content=content)
 
 
 # ---------------------------------------------------------------------------
@@ -660,18 +546,8 @@ jobs:
 
 
 # ---------------------------------------------------------------------------
-# Registry
+# Codex auth refresh
 # ---------------------------------------------------------------------------
-
-GENERATORS: dict[str, Callable[[Config], GeneratedWorkflow]] = {
-    "review": generate_review,
-    "mention": generate_mention,
-    "triage": generate_triage,
-    "nightly": lambda cfg: _generate_scheduled(cfg, "nightly"),
-    "weekly": lambda cfg: _generate_scheduled(cfg, "weekly"),
-    "notifications": generate_notifications,
-    "review-runs": lambda cfg: _generate_scheduled(cfg, "review-runs"),
-}
 
 
 _CODEX_AUTH_REFRESH_TMPL = _JINJA.get_template("codex-auth-refresh.yaml.j2")
@@ -846,13 +722,12 @@ def generate_all(
     install PR has landed.
     """
     results = []
-    for name, gen_fn in GENERATORS.items():
+    for name in STANDARD_WORKFLOWS:
         wf_cfg = cfg.workflows.get(name, WorkflowConfig())
         if not wf_cfg.enabled:
             continue
-        wf = gen_fn(cfg)
-        wf = _apply_extras(wf, wf_cfg)
-        results.append(wf)
+        wf = _render_standard(cfg, name, wf_cfg)
+        results.append(_apply_extras(wf, wf_cfg))
     failures_cfg = cfg.workflows.get("ci-failures", WorkflowConfig())
     if failures_cfg.enabled and failures_cfg.watched_workflows is None:
         click.echo(

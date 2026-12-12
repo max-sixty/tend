@@ -16,7 +16,8 @@ _YAML = YAML(typ="safe", pure=True)
 
 SKILL_PREFIX = {"claude": "/tend-ci-runner:", "codex": "$"}
 
-STANDARD_WORKFLOWS = {
+# Standard workflows in generation order.
+STANDARD_WORKFLOWS = (
     "review",
     "mention",
     "triage",
@@ -24,7 +25,7 @@ STANDARD_WORKFLOWS = {
     "weekly",
     "notifications",
     "review-runs",
-}
+)
 KNOWN_WORKFLOWS = {
     *STANDARD_WORKFLOWS,
     # Generated with mention to carry its review events; runs no agent. Honors
@@ -256,9 +257,7 @@ class Config:
         Claude resolves `/tend-ci-runner:NAME` as a slash command. Codex resolves
         `$NAME` as a skill mention (or matches by description); the
         `tend-ci-runner` namespace prefix isn't needed at the prompt site because
-        skill names within the plugin are unique. `args` is appended raw so
-        callers can splice their own placeholders (`{pr_number}` etc.) and run
-        the existing replace step.
+        skill names within the plugin are unique.
         """
         prefix = SKILL_PREFIX[self.harness] + skill
         return f"{prefix} {args}".rstrip()

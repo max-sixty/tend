@@ -134,5 +134,5 @@ jobs:
 <<setup_tend_runtime()>>
 <<still_current()>>
 <<checkout(cfg, ref=cfg.default_branch, if_condition=current)>>
-<<setup_current>>
+<<setup_yaml(cfg, current)>>
 <<agent_step(cfg, block_input('prompt', repair_prompt), if_condition=current)>>
