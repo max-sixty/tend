@@ -17,6 +17,8 @@ load them as you plan the task. Waiting until the command is about to run is
 how the load gets skipped — by then you are executing a plan formed without
 it.
 
+Use images to explain the point you're making on GitHub.
+
 ## Merge mode
 
 This repository's Tend merge mode is `${TEND_MERGE}`.${TEND_CI_WAIT}
