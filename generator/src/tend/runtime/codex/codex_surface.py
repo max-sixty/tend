@@ -30,8 +30,8 @@ REQUIRED_EXEC_SWITCHES = (
     "--dangerously-bypass-approvals-and-sandbox",
 )
 # Every `-c` key the agent launch passes, with the value it passes where that
-# value is fixed. The launch doesn't pass `--strict-config`, so a key a CLI bump
-# renames is otherwise dropped without a word.
+# value is fixed. Codex rejects an unknown `-c` key before the session starts,
+# so a key a CLI bump renames or retires fails every Codex job.
 REQUIRED_CONFIG = (
     'model_reasoning_effort="low"',
     'cli_auth_credentials_store="file"',
@@ -46,12 +46,15 @@ REQUIRED_CONFIG = (
     'shell_environment_policy.set.NO_PROXY=""',
     'shell_environment_policy.set.no_proxy=""',
 )
+# Codex reports a `-c` key outside its accepted set with this, without the
+# config-load prefix below.
 UNKNOWN_CONFIG_ERROR = "unknown configuration field"
-# Codex prefixes every config load failure with this, unknown fields and wrong
-# types alike. A renamed key does not always read as unknown:
-# `agents` flattens unknown keys into agent roles, so a renamed
-# `agents.max_concurrent_threads_per_session` fails as a type error instead.
+# Codex prefixes a config load failure, such as a wrong type, with this. A
+# renamed key does not always read as unknown: `agents` flattens unknown keys
+# into agent roles, so a renamed `agents.max_concurrent_threads_per_session`
+# fails as a type error instead.
 CONFIG_LOAD_ERROR = "Error loading config.toml:"
+CONFIG_REJECTED = (UNKNOWN_CONFIG_ERROR, CONFIG_LOAD_ERROR)
 
 
 class SurfaceError(RuntimeError):
@@ -145,13 +148,13 @@ def _probe_plugin(codex: str, repository: Path, env: dict[str, str]) -> None:
         raise SurfaceError("the installed tend-ci-runner plugin is incomplete")
 
 
-def _probe_strict_config(codex: str, env: dict[str, str]) -> None:
+def _probe_config(codex: str, env: dict[str, str]) -> None:
+    # Without a rejected unknown key, the accepted-key loop below proves nothing.
     with tempfile.TemporaryDirectory() as directory:
         cwd = Path(directory)
         unknown = _run(
             codex,
             "exec",
-            "--strict-config",
             "-c",
             'model_reasoning_effortZZZ="low"',
             "x",
@@ -159,15 +162,12 @@ def _probe_strict_config(codex: str, env: dict[str, str]) -> None:
             env=env,
             check=False,
         ).stdout
-        if UNKNOWN_CONFIG_ERROR not in unknown or CONFIG_LOAD_ERROR not in unknown:
-            raise SurfaceError(
-                "codex --strict-config no longer rejects unknown -c keys"
-            )
+        if UNKNOWN_CONFIG_ERROR not in unknown:
+            raise SurfaceError("codex exec no longer rejects unknown -c keys")
         for key in REQUIRED_CONFIG:
             known = _run(
                 codex,
                 "exec",
-                "--strict-config",
                 "-c",
                 key,
                 "x",
@@ -175,7 +175,7 @@ def _probe_strict_config(codex: str, env: dict[str, str]) -> None:
                 env=env,
                 check=False,
             ).stdout
-            if CONFIG_LOAD_ERROR in known:
+            if any(marker in known for marker in CONFIG_REJECTED):
                 raise SurfaceError(f"codex no longer accepts the {key} config key")
 
 
@@ -190,7 +190,7 @@ def verify(repository: Path, codex: str = "codex") -> None:
         _probe_consumer_auth(codex, codex_home, env)
         _probe_exec_flags(codex, env)
         _probe_plugin(codex, repository, env)
-        _probe_strict_config(codex, env)
+        _probe_config(codex, env)
 
 
 def main() -> int:

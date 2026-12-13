@@ -35,10 +35,10 @@ elif args == ["plugin", "add", "--json", "tend-ci-runner@tend"]:
     # Real codex warns on stderr first when CODEX_HOME is under /tmp.
     print("WARNING: proceeding, even though we could not create PATH aliases", file=sys.stderr, flush=True)
     print(json.dumps({"installedPath": os.environ["FAKE_PLUGIN_ROOT"]}, indent=2))
-elif args[:3] == ["exec", "--strict-config", "-c"]:
-    if "ZZZ" in args[3]:
-        print("Error loading config.toml: unknown configuration field `x` in -c/--config override")
-    elif args[3] == os.environ.get("FAKE_REJECTED_CONFIG"):
+elif args[:2] == ["exec", "-c"]:
+    if "ZZZ" in args[2] or args[2] == os.environ.get("FAKE_UNKNOWN_CONFIG"):
+        print("Error: unknown configuration field `x` for -c/--config. Use a dedicated flag or set the key in config.toml.")
+    elif args[2] == os.environ.get("FAKE_REJECTED_CONFIG"):
         print("Error loading config.toml: invalid type: integer `1`, expected struct AgentRoleToml")
     else:
         print("Not inside a trusted directory")
@@ -75,6 +75,15 @@ def test_verify_rejects_a_required_key_that_fails_to_load_without_reading_as_unk
 ) -> None:
     key = next(k for k in codex_surface.REQUIRED_CONFIG if k.startswith("agents."))
     monkeypatch.setenv("FAKE_REJECTED_CONFIG", key)
+
+    with pytest.raises(codex_surface.SurfaceError, match="no longer accepts"):
+        codex_surface.verify(tmp_path, str(fake_codex))
+
+
+def test_verify_rejects_a_required_key_codex_reports_as_unknown(
+    tmp_path: Path, fake_codex: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FAKE_UNKNOWN_CONFIG", codex_surface.REQUIRED_CONFIG[0])
 
     with pytest.raises(codex_surface.SurfaceError, match="no longer accepts"):
         codex_surface.verify(tmp_path, str(fake_codex))
