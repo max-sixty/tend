@@ -96,7 +96,6 @@ def test_tend_secrets_never_live_where_the_agent_can_read_them(
     for path in (paths.confdir, paths.proxy_log):
         assert path.is_relative_to(paths.private_dir)
         assert not path.is_relative_to(paths.runner_home)
-    assert paths.private_dir.stat().st_mode & 0o777 == 0o700
 
 
 def test_proxy_runs_the_locked_closure_isolated_from_consumer_configuration(

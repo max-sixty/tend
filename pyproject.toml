@@ -38,8 +38,8 @@ dev = [
   "tend",
   "pytest>=9.0.2",
   "pytest-regtest>=2.1.1",
-  # The proxy addon imports mitmproxy.test, so its tests run against the same
-  # locked closure the proxy runs in consumer jobs.
+  # The proxy tests import mitmproxy, so they run against the same locked
+  # closure the proxy runs in consumer jobs.
   { include-group = "proxy" },
   # test_repo_pins.py reads YAML. `tend` happens to pull ruamel in, but declare
   # what the tests import.

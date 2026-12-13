@@ -61,13 +61,11 @@ def command(
     *,
     check: bool = True,
     capture: bool = False,
-    input: str | None = None,
     env: dict[str, str] | None = None,
 ) -> subprocess.CompletedProcess[str]:
     """Run one trusted system command from an explicit argv."""
     return subprocess.run(
         argv,
-        input=input,
         text=True,
         capture_output=capture,
         env=env,
@@ -80,13 +78,12 @@ def sudo(
     user: str | None = None,
     check: bool = True,
     capture: bool = False,
-    input: str | None = None,
 ) -> subprocess.CompletedProcess[str]:
     argv = ["sudo"]
     if user:
         argv.extend(["-u", user])
     argv.extend(args)
-    return command(argv, check=check, capture=capture, input=input)
+    return command(argv, check=check, capture=capture)
 
 
 def resolved(path: str | Path) -> Path:
@@ -183,11 +180,9 @@ def write_agent_environment(
         "SANDBOX": SANDBOX,
         "AGENT_HOME": str(AGENT_HOME),
         "TEND_AGENT_UV_DIR": str(TEND_AGENT_UV_DIR),
-        "PROXY_URL": PROXY_URL,
         "TEND_PROXY_PORT": str(PROXY_PORT),
         "TEND_RUN_DIR": str(TEND_RUN_DIR),
         "TEND_AGENT_TMP_DIR": str(AGENT_TMP_DIR),
-        "PROXY_CA_CERT": str(PROXY_CA_CERT),
         "AGENT_ENV_FILE": str(paths.agent_env_file),
         "TEND_RUNNER_HOME": str(paths.runner_home),
     }

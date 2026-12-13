@@ -76,8 +76,8 @@ def test_allow_hosts_regex_covers_every_injected_host() -> None:
     # scopes TLS interception. A host in a frozenset the regex misses is never
     # intercepted, so its dummy is never swapped for the real secret and every
     # call to it 401s — with the proxy alive, the CA trusted and both files
-    # looking correct in isolation. Both sides carry a "keep in sync" comment;
-    # only this asserts it. mitmproxy appends the port to every candidate it
+    # looking correct in isolation. The frozensets' comment says to keep the two
+    # in sync; only this asserts it. mitmproxy appends the port to every candidate it
     # matches (peer address, Host header, SNI), so `host:port` is the form
     # interception actually turns on — the bare host is extra strictness, not
     # what production feeds the regex.
