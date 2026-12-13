@@ -368,7 +368,7 @@ PY
   # The proxy's own address, which the bridge serves inside the unit's network
   # namespace; the probe above went through it.
   agent_proxy=$(sudo -u "$SANDBOX" sed -n 's/^HTTP_PROXY=//p' "$claude_env")
-  test "$agent_proxy" = "$PROXY_URL"
+  test "$agent_proxy" = "http://127.0.0.1:$TEND_PROXY_PORT"
   sudo -u "$SANDBOX" grep -qx 'TMPDIR=/home/tend-sandbox/tmp' "$claude_env"
   sudo -u "$SANDBOX" grep -qx 'XDG_RUNTIME_DIR=/home/tend-sandbox/xdg-runtime' "$claude_env"
   sudo -u "$SANDBOX" grep -qxF "HOME=$HOME" "$claude_env"

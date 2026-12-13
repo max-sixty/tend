@@ -76,7 +76,8 @@ from mitmproxy import http
 # keep the two in sync (a host here but not in the regex is never intercepted,
 # so its dummy is never swapped and auth 401s). The
 # `test_allow_hosts_regex_*` tests in test_inject_credentials.py read that
-# regex out of the script and fail on drift in either direction.
+# regex out of the script: one fails on an injected host the regex misses, the
+# other on a fixed list of hosts it must not admit.
 BASIC_HOSTS = frozenset({"github.com", "codeload.github.com"})
 TOKEN_HOSTS = frozenset(
     {"api.github.com", "uploads.github.com", "raw.githubusercontent.com"}
@@ -273,9 +274,7 @@ class CredentialInjector:
             if not admitted:
                 _refuse(flow, 429, result["message"])
         except (OSError, ValueError, KeyError, TypeError, TimeoutError) as error:
-            detail = str(error)
-            if self._gh_token:
-                detail = detail.replace(self._gh_token, "[redacted]")
+            detail = str(error).replace(self._gh_token, "[redacted]")
             _refuse(
                 flow,
                 503,
