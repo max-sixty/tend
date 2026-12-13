@@ -21,6 +21,8 @@ The gates every fix attempt clears, whichever workflow you are running.
 3. **Write a failing test** — Add a regression test that demonstrates the bug, following the repository's test organization.
 4. **Run the test** to confirm it fails. Use the test commands from the project's instruction files.
 
+When the bug is about how something renders (layout, styling, charts, UI state), capture images while you reproduce it, with the state already set up: the broken state, and each fix or option you try. Whatever you post about it will show them, per **Images and video** in `/tend-ci-runner:post-to-github`.
+
 Generally, have a failing test before writing a fix. A passing attempt does not establish that an intermittent failure is resolved; compare the failing conditions and continue the investigation.
 
 **Only attempt a fix if all of these hold:**
