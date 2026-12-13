@@ -612,6 +612,21 @@ def test_batched_creations_cannot_share_one_admission(
     assert "one creation" in flow.response.text
 
 
+@pytest.mark.parametrize("directive", ["@skip", "@include(when: true)"])
+def test_include_or_skip_without_if_is_refused(
+    injector: CredentialInjector, directive: str
+) -> None:
+    flow = _api_flow(
+        "/graphql",
+        body={
+            "query": f"mutation {{ ... on Mutation {directive} {{ "
+            'createIssue(input:{repositoryId:"R_1",title:"a"}){issue{id}} } }'
+        },
+    )
+    asyncio.run(injector.request(flow))
+    assert flow.response.status_code == 400
+
+
 def test_proxy_calls_the_isolated_runtime_with_direct_github_access(
     injector: CredentialInjector,
     installed_runtime: tuple[Path, Path],

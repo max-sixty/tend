@@ -124,11 +124,18 @@ def _creation(request: http.Request) -> dict[str, str] | None:
             for directive in selection.directives or ():
                 if directive.name.value not in {"skip", "include"}:
                     continue
+                # A default, not StopIteration: in a generator it would
+                # surface as a RuntimeError the caller's refusal misses.
                 condition = next(
-                    argument.value
-                    for argument in directive.arguments
-                    if argument.name.value == "if"
+                    (
+                        argument.value
+                        for argument in directive.arguments
+                        if argument.name.value == "if"
+                    ),
+                    None,
                 )
+                if condition is None:
+                    raise ValueError("GraphQL include/skip requires an if argument.")
                 value = value_from_ast_untyped(condition, variables)
                 if value is not True and value is not False:
                     raise ValueError("GraphQL include/skip requires a boolean.")
