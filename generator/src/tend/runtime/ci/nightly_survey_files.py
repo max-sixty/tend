@@ -41,7 +41,7 @@ def survey_files(files: list[str], *, unix_day: int) -> tuple[int, list[str]]:
 
 def main(*, now: float | None = None) -> int:
     tracked = subprocess.run(
-        ["git", "ls-files"], capture_output=True, text=True, check=True
+        ["git", "ls-files"], stdout=subprocess.PIPE, text=True, check=True
     ).stdout.splitlines()
     bucket, selected = survey_files(
         tracked, unix_day=int(time.time() if now is None else now) // 86400

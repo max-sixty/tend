@@ -55,7 +55,7 @@ def install_cli(version: str, prefix: Path, env: Mapping[str, str]) -> Path:
         ],
         env=env,
         check=True,
-        capture_output=True,
+        stdout=subprocess.PIPE,
         timeout=180,
     )
     return prefix / "node_modules/.bin/codex"

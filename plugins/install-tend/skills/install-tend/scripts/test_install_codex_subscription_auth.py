@@ -372,3 +372,27 @@ def test_store_pat_prompts_without_a_clipboard_pipe(
     auth_module.main()
 
     assert calls == [("owner/repo", "github_pat_secret")]
+
+
+def test_prepare_refresh_environment_shows_why_gh_failed(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    _executable(
+        bin_dir / "gh",
+        """
+import sys
+
+print("HTTP 404: Not Found (https://api.github.com/repos/owner/repo)", file=sys.stderr)
+raise SystemExit(1)
+""",
+    )
+    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+
+    with pytest.raises(subprocess.CalledProcessError):
+        auth_module._prepare_refresh_environment("owner/repo")
+
+    assert "HTTP 404: Not Found" in capfd.readouterr().err
