@@ -169,3 +169,78 @@ def test_runner_home_does_not_trust_an_empty_environment_value(
     assert (
         setup_sandbox.runner_home() == Path(pwd.getpwuid(os.getuid()).pw_dir).resolve()
     )
+
+
+def _git(workspace: Path, *args: str) -> str:
+    return setup_sandbox.command(
+        ["git", "-C", str(workspace), *args], capture=True
+    ).stdout
+
+
+def _persist_checkout_credentials(paths: setup_sandbox.Paths) -> Path:
+    """Leave the credential state `actions/checkout` persists in a job."""
+    _git(paths.workspace, "init", "-q")
+    credentials = paths.runner_temp / "git-credentials-0123.config"
+    credentials.write_text("[http]\n\textraheader = AUTHORIZATION: basic dummy\n")
+    config = ["config", "--local"]
+    _git(
+        paths.workspace,
+        *config,
+        "http.https://github.com/.extraheader",
+        "AUTHORIZATION: basic dummy",
+    )
+    # The same `includeIf` key can carry several values, one per checkout
+    # that persisted credentials into this repository.
+    key = f"includeIf.gitdir:{paths.workspace}/.git.path"
+    _git(paths.workspace, *config, "--add", key, str(credentials))
+    _git(paths.workspace, *config, "--add", key, str(credentials))
+    _git(
+        paths.workspace,
+        *config,
+        "includeIf.gitdir:/github/workspace/.git.path",
+        str(credentials),
+    )
+    return credentials
+
+
+def _sudo_as_runner(monkeypatch: pytest.MonkeyPatch) -> None:
+    def run(*args: str, **kwargs: object) -> object:
+        kwargs.pop("user", None)
+        return setup_sandbox.command(list(args), **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(setup_sandbox, "sudo", run)
+
+
+def test_checkout_credentials_are_stripped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The agent reads the runner's home, checkout included, through the view."""
+    paths = _paths(tmp_path)
+    credentials = _persist_checkout_credentials(paths)
+    _sudo_as_runner(monkeypatch)
+
+    assert setup_sandbox.strip_checkout_credentials(paths)
+
+    listing = _git(paths.workspace, "config", "--local", "--list").lower()
+    assert "extraheader" not in listing
+    assert "includeif" not in listing
+    assert not credentials.exists()
+
+
+def test_a_credential_left_in_place_fails_setup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    paths = _paths(tmp_path)
+    _git(paths.workspace, "init", "-q")
+    # Only github.com's header is unset; any other host's must stop setup
+    # rather than reach the agent.
+    _git(
+        paths.workspace,
+        "config",
+        "--local",
+        "http.https://ghe.example.com/.extraheader",
+        "AUTHORIZATION: basic dummy",
+    )
+    _sudo_as_runner(monkeypatch)
+
+    assert not setup_sandbox.strip_checkout_credentials(paths)

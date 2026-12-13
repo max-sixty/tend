@@ -234,7 +234,7 @@ def strip_checkout_credentials(paths: Paths) -> bool:
     ).stdout.splitlines()
     for key in includes:
         if key:
-            command([*git, "--unset", key], check=False, capture=True)
+            command([*git, "--unset-all", key], check=False, capture=True)
     sudo(
         "find",
         str(paths.runner_temp),
