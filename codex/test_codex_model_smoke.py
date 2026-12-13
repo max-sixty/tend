@@ -109,3 +109,23 @@ def test_smoke_fails_when_credentials_are_unavailable(
     result = CliRunner().invoke(codex_model_smoke.main)
     assert result.exit_code != 0
     assert "Supply access-only CODEX_AUTH_JSON or --auth-file" in result.output
+
+
+def test_install_failure_shows_npm_error(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    npm = tmp_path / "npm"
+    npm.write_text("""#!/usr/bin/env python3
+import sys
+print("npm error 404 Not Found - GET https://registry.npmjs.org/@openai%2fcodex", file=sys.stderr)
+sys.exit(1)
+""")
+    npm.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}{os.pathsep}{os.environ['PATH']}")
+
+    with pytest.raises(codex_model_smoke.subprocess.CalledProcessError):
+        codex_model_smoke.install_cli("0.0.0", tmp_path / "cli", dict(os.environ))
+
+    assert "npm error 404 Not Found" in capfd.readouterr().err

@@ -7,6 +7,7 @@ every file, not a phrase pinned in one.
 
 from __future__ import annotations
 
+import ast
 import json
 import os
 import re
@@ -1160,3 +1161,39 @@ def test_run_tend_names_every_pinned_instruction_path() -> None:
         "pinned by event_checkout but absent from the skill's "
         f"list, so a session stages the base version over the PR's: {missing}"
     )
+
+
+def test_checked_subprocesses_keep_their_stderr() -> None:
+    """A `check=True` run never captures stderr.
+
+    `CalledProcessError` reports only the command and its exit code, and its
+    captured `stderr` reaches neither the traceback nor `_common.run`'s error
+    line, so a capture there discards the one line that says why the command
+    failed. Capture `stdout=subprocess.PIPE` alone, or capture both with
+    `check=False` and report `stderr` on failure.
+    """
+    tracked = subprocess.run(
+        ["git", "ls-files", "-z", "*.py"],
+        cwd=REPO_ROOT,
+        stdout=subprocess.PIPE,
+        text=True,
+        check=True,
+    ).stdout.split("\0")
+    offenders = []
+    for name in filter(None, tracked):
+        path = REPO_ROOT / name
+        if path.name.startswith("test_") or path.name == "conftest.py":
+            continue
+        for node in ast.walk(ast.parse(path.read_text(), name)):
+            if not isinstance(node, ast.Call):
+                continue
+            keywords = {
+                keyword.arg: ast.unparse(keyword.value) for keyword in node.keywords
+            }
+            if keywords.get("check") == "True" and (
+                keywords.get("capture_output") == "True"
+                or keywords.get("stderr") == "subprocess.PIPE"
+            ):
+                offenders.append(f"{name}:{node.lineno}")
+
+    assert offenders == []

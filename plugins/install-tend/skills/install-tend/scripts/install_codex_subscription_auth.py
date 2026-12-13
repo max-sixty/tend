@@ -150,7 +150,7 @@ def _prepare_refresh_environment(repository: str) -> None:
     branch = subprocess.run(
         ["gh", "api", f"repos/{repository}", "--jq", ".default_branch"],
         text=True,
-        capture_output=True,
+        stdout=subprocess.PIPE,
         env=gh_env,
         check=True,
     ).stdout.strip()
@@ -168,7 +168,7 @@ def _prepare_refresh_environment(repository: str) -> None:
             }
         ),
         text=True,
-        capture_output=True,
+        stdout=subprocess.PIPE,
         env=gh_env,
         check=True,
     )
@@ -182,7 +182,7 @@ def _prepare_refresh_environment(repository: str) -> None:
             ".branch_policies[]",
         ],
         text=True,
-        capture_output=True,
+        stdout=subprocess.PIPE,
         env=gh_env,
         check=True,
     )
@@ -201,7 +201,7 @@ def _prepare_refresh_environment(repository: str) -> None:
                 "type=branch",
             ],
             text=True,
-            capture_output=True,
+            stdout=subprocess.PIPE,
             env=gh_env,
             check=True,
         )
@@ -217,7 +217,7 @@ def _prepare_refresh_environment(repository: str) -> None:
                 f"{path}/deployment-branch-policies/{policy['id']}",
             ],
             text=True,
-            capture_output=True,
+            stdout=subprocess.PIPE,
             env=gh_env,
             check=True,
         )
@@ -237,7 +237,7 @@ def _verify_secrets(repository: str, environment: str, required: set[str]) -> No
             "name",
         ],
         text=True,
-        capture_output=True,
+        stdout=subprocess.PIPE,
         env=_reader_env(),
         check=True,
     )

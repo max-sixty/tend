@@ -52,7 +52,7 @@ def stage_fixtures(source: dict, case: Path, destination: Path) -> None:
                         "--log-failed",
                     ],
                     check=True,
-                    capture_output=True,
+                    stdout=subprocess.PIPE,
                 )
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(result.stdout)
@@ -70,7 +70,7 @@ def git(*args: str, cwd: Path | None = None) -> str:
         cwd=cwd or ROOT,
         env=os.environ | {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"},
         check=True,
-        capture_output=True,
+        stdout=subprocess.PIPE,
         text=True,
     ).stdout.strip()
 
@@ -134,7 +134,7 @@ def stage_plugin(source: dict, arm: str, destination: Path) -> None:
             ["git", "archive", source["historical_ref"], "plugins/tend-ci-runner"],
             cwd=ROOT,
             check=True,
-            capture_output=True,
+            stdout=subprocess.PIPE,
         ).stdout
         destination.mkdir()
         subprocess.run(
@@ -301,7 +301,7 @@ def prepare(harness: str = "codex") -> None:
                 subprocess.run(
                     ["node", str(destination / "setup.cjs"), str(workspace)],
                     check=True,
-                    capture_output=True,
+                    stdout=subprocess.PIPE,
                     text=True,
                 )
             policy = guidance(source, plugin, harness)
