@@ -257,9 +257,9 @@ git grep -nE '^[A-Za-z_]*VERSION=' -- '*.sh'
 ```
 
 Before pushing a changed npm lockfile, verify it from a clean install: delete
-that directory's `node_modules`, run `npm ci`, then its typecheck and tests.
-Tests over the `node_modules` an update left behind pass on a lock that
-`npm ci`, and so CI, refuses.
+that directory's `node_modules`, run `npm ci`, then its checks — `typecheck`
+and `test` in `worker/`, `build` in `site/`. Tests over the `node_modules` an update left behind pass
+on a lock that `npm ci`, and so CI, refuses.
 
 What upstream currently publishes:
 
