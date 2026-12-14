@@ -342,8 +342,8 @@ Concurrency groups:
 | review | `workflow-PR#` | **no** — killing a session discards a review it can still deliver; `queue: max` holds pending PR events within GitHub's queue limit while it folds the push in and posts |
 | mention-relay | none | stateless — secretless job that re-posts review events to mention as a `repository_dispatch` |
 | mention/verify | none | stateless |
-| mention/handle | `workflow-handle-issue#\|PR#` | **no** — each mention runs to completion |
-| triage | `tend-triage-<issue>` | **no** — one job per issue at a time, and different issues share no group; a batch's matrix runs up to `workflows.triage.max_parallel` issue jobs (default five); a newer event replaces a job pending for its issue, and the new session reads the live issue |
+| mention/handle | `tend-thread-issue#\|PR#` (triage's group) | **no** — each mention runs to completion; a comment-and-reopen fires mention and triage together, and the shared group makes the second start after the first has acted, so it finds the first's PR instead of racing it |
+| triage | `tend-thread-<issue>` | **no** — one job per issue at a time, and different issues share no group; a batch's matrix runs up to `workflows.triage.max_parallel` issue jobs (default five); a newer event for the issue, from either workflow, replaces a job pending for it, and the new session reads the live issue |
 | notifications | `tend-notifications` | **no** — one poll drains notifications and repairs bot PRs at a time |
 | ci-failures | `workflow-<watched workflow>-<event>-<branch>` | **no** — one writer per CI failure report, so a lane's verdicts apply in turn and never file two |
 | land/check | none | stateless — reads records and checks, starts nothing itself |
