@@ -1158,7 +1158,7 @@ def test_triage_gives_each_issue_a_group_and_limits_batch_jobs(
     # An issue runs once at a time, whichever run started it; no run waits on another.
     assert "concurrency" not in doc
     assert job["concurrency"] == {
-        "group": "tend-triage-${{ matrix.issue }}",
+        "group": "tend-thread-${{ matrix.issue }}",
         "cancel-in-progress": False,
     }
     assert job["strategy"] == {
@@ -1586,6 +1586,20 @@ def test_mention_handle_job_queues_not_cancels(tmp_path: Path) -> None:
     assert handle["concurrency"]["cancel-in-progress"] is False, (
         "handle must queue (cancel-in-progress: false) so mentions aren't dropped"
     )
+
+
+def test_mention_and_triage_share_a_group_per_thread(tmp_path: Path) -> None:
+    """A maintainer's comment-and-reopen fires `issue_comment` and
+    `issues: reopened` together. Mention and triage queue in one group per
+    thread, so the second session starts after the first has acted and finds
+    its PR rather than racing it to an identical one."""
+    cfg = Config.load(_minimal_config(tmp_path))
+    workflows = {wf.filename: wf for wf in generate_all(cfg)}
+    handle = yaml.safe_load(workflows["tend-mention.yaml"].content)["jobs"]["handle"]
+    triage = yaml.safe_load(workflows["tend-triage.yaml"].content)["jobs"]["triage"]
+    thread = "${{ github.event.issue.number || github.event.client_payload.pr }}"
+    assert handle["concurrency"]["group"] == f"tend-thread-{thread}"
+    assert triage["concurrency"]["group"] == "tend-thread-${{ matrix.issue }}"
 
 
 def test_setup_before_pr_checkout_in_mention(tmp_path: Path) -> None:
