@@ -242,7 +242,9 @@ uv lock --upgrade --dry-run
 # `--freeze` keeps them commit SHAs, each with a `# frozen: <tag>` comment.
 uv tool run pre-commit autoupdate --freeze
 
-# npm: `Wanted` ≠ `Current` is lockfile drift (`npm update`); `Latest` ≠
+# npm: `Wanted` ≠ `Current` is lockfile drift (`npm update <pkg>...`, naming
+# the drifted packages — a bare `npm update` re-hoists nested dependencies
+# into a lock `npm ci` rejects); `Latest` ≠
 # `Wanted` needs the range in package.json moved. Exits 1 when a row prints.
 # Install first — `outdated` reads `Current` from `node_modules`, which a CI
 # checkout never has, and with none it prints nothing and exits 0.
@@ -253,6 +255,11 @@ npm --prefix site ci && npm --prefix site outdated
 # Codex Cloud setup.
 git grep -nE '^[A-Za-z_]*VERSION=' -- '*.sh'
 ```
+
+Before pushing a changed npm lockfile, verify it from a clean install: delete
+that directory's `node_modules`, run `npm ci`, then its typecheck and tests.
+Tests over the `node_modules` an update left behind pass on a lock that
+`npm ci`, and so CI, refuses.
 
 What upstream currently publishes:
 
