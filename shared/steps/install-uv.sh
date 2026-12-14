@@ -25,8 +25,8 @@ esac
 mkdir -p "$UV_INSTALL_DIR"
 archive="${UV_INSTALL_DIR}/uv-${target}.tar.gz"
 # --retry rides out the transient 5xx and timeouts a release download hits.
-# setup-runtime runs this before the harness action, whose failure report a
-# failed step skips, so an unretried blip here loses the run unrecorded.
+# setup-runtime runs this before the harness action, so an unretried blip here
+# fails the job before the agent starts.
 curl -fsSL --retry 5 -o "$archive" \
   "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-${target}.tar.gz"
 echo "${sha256}  ${archive}" | sha256sum --check --quiet
