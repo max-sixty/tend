@@ -158,9 +158,8 @@ def test_appends_to_the_open_tracker(gh: FakeGh) -> None:
 
     Only an *open* one: a closed tracker means the sweep diagnosed every row
     and checked the live repository, so the next incident gets a fresh issue
-    rather than being folded into a stale record. That is the deliberate
-    difference from the rate-limit issue, whose lookup is over every state, so
-    the scope is asserted on the call rather than left to the fixture.
+    rather than being folded into a stale record. The scope is asserted on the
+    call rather than left to the fixture.
     """
     _open_tracker(gh, 8)
 

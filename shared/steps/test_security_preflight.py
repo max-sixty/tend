@@ -20,7 +20,7 @@ def _generated_codeowners(existing: str | None = None, owner: str = "@octocat") 
 
 
 @pytest.fixture(autouse=True)
-def actions_env(monkeypatch: pytest.MonkeyPatch) -> None:
+def preflight_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("GITHUB_REPOSITORY", REPO)
     monkeypatch.setenv("TEND_MERGE", "restricted")
 
@@ -246,7 +246,7 @@ def test_ruleset_ids_keeps_update_rules_once() -> None:
 
 
 def test_ruleset_ids_ignores_a_body_it_cannot_read_as_rules() -> None:
-    """The jq `select` this replaced dropped these; nothing may raise on one.
+    """Nothing may raise on a body that isn't a list of rules.
 
     The listing is read best-effort, so an error object under a 200, or an
     entry that names no type or no ruleset id, has to fall through to the
