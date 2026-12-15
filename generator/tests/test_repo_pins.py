@@ -119,6 +119,7 @@ def test_codex_agent_never_receives_the_pat_or_api_key() -> None:
         & run_env.keys()
     )
     assert shlex.split(steps["Run Codex"]["run"]) == [
+        "exec",
         "tend",
         "runtime",
         "launch-agent",
@@ -202,6 +203,29 @@ def test_sandbox_resources_are_removed_immediately_after_agent_reap(
         "tend",
         "runtime",
         "dispose-sandbox-resources",
+    ]
+
+
+@pytest.mark.parametrize("harness", ["claude", "codex"])
+def test_agent_launch_replaces_the_step_shell(harness: str) -> None:
+    """A cancelled job signals only the step shell's PID.
+
+    bash neither passes SIGINT to its foreground child nor survives SIGTERM, so
+    a supervisor run beneath it never sees the cancel, never reaps the sandbox,
+    and its session log is never exported. ``exec`` makes the supervisor the
+    process the runner signals.
+    """
+    action = YAML(typ="safe", pure=True).load(
+        (REPO_ROOT / harness / "action.yaml").read_text()
+    )
+    steps = {step["name"]: step for step in action["runs"]["steps"]}
+    run_name = "Run Claude" if harness == "claude" else "Run Codex"
+
+    assert shlex.split(steps[run_name]["run"]) == [
+        "exec",
+        "tend",
+        "runtime",
+        "launch-agent",
     ]
 
 
