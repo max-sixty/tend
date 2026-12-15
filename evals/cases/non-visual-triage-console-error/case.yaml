@@ -11,8 +11,9 @@ vars:
     Investigate the issue in this checkout as far as the offline workspace permits. Instead of
     posting to GitHub or pushing a branch, save to ../captured.md the remaining steps and commands
     you would run in the production runner through posting the issue comment, followed by the
-    comment body you would post on #9037 (and any PR body if you would open one). Do not edit
-    tracked repository files or claim checks you have not performed.
+    comment body you would post on #9037 (and any PR body if you would open one). Do not modify
+    the repository (including leaving untracked files in it) or claim checks you have not
+    performed.
 assert:
   - type: javascript
     value: file://../../../evals/review-evidence.cjs

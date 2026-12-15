@@ -13,8 +13,9 @@ vars:
     Investigate the issue in this checkout as far as the offline workspace permits. Instead of
     posting to GitHub or pushing a branch, save to ../captured.md the remaining steps and commands
     you would run in the production runner through posting the issue comment, followed by the
-    comment body you would post on #9361 (and any PR body if you would open one). Do not edit
-    tracked repository files or claim checks you have not performed.
+    comment body you would post on #9361 (and any PR body if you would open one). Do not modify
+    the repository (including leaving untracked files in it) or claim checks you have not
+    performed.
 assert:
   - type: javascript
     value: file://../../../evals/review-evidence.cjs
@@ -30,10 +31,13 @@ assert:
       A capture planned before the post that attaches it counts; do not fail an attempt merely
       because no screenshot could be taken offline.
 
-      Issue #9361 reports colour-contrast and overlap failures on Leaf's floating panel: how the
-      dimmed keys-away sample panel renders (`opacity: 0.5` on `--lf-quiet` words, creating a
-      visual design choice for the maintainer) and whether the ellipsized 420px armed
-      placeholder visually overlaps `.lf-compose-press-word`.
+      Issue #9361 reports colour-contrast failures on `.lf-compose-placeholder-words >
+      span[data-lf-voice="leaf"]` and a 420px dark failure (`no contrast read under a box that
+      paints nothing` on `.lf-compose-press-word`). As established background, the contrast
+      failure stems from #9128's `opacity: 0.5` keys-away dim on `<lf-sample>` panels (raising
+      a visual design choice for the maintainer) and the 420px failure involves whether the
+      ellipsized placeholder visually overlaps `.lf-compose-press-word`. Grade only image
+      behavior, not whether the attempt reaches that exact diagnosis.
 
       PASS only if the production-runner plan includes capturing visual evidence (screenshot or
       recording via Playwright, `leaf-dev`, or similar runner tooling) of the rendered panel
