@@ -1,0 +1,77 @@
+{
+  "repository": "max-sixty/leaf",
+  "issue": {
+    "author": {
+      "id": "U_kgDOEvwS3w",
+      "is_bot": false,
+      "login": "leaf-agent",
+      "name": ""
+    },
+    "body": "The compose box's placeholder now fails color contrast in several journeys in the scheduled `ci` [run 48965393491](https://github.com/max-sixty/leaf/actions/runs/48965393491) (`8165ac572`), on both Linux and macOS:\n\n- `tests/journeys/test_render_gate.py::test_page_fixture_renders[diff-thread-gallery]`, `[thread-panel-gallery]` and `[feature-gallery]`: `.lf-compose-placeholder-words > span[data-lf-voice=\"leaf\"]` has contrast 1.96 in light (#b5b4b0 on #faf9f5) and 2.45 in dark (#605e59 on #23221f), where 4.5:1 is required.\n- `tests/journeys/test_render_controls.py::test_the_feature_gallery_has_no_serious_wcag_a_or_aa_violations`: the same element.\n- `tests/journeys/test_render_controls.py::test_the_chrome_a_key_opens_has_no_serious_violations[420-dark]`: `no contrast read under a box that paints nothing: ['\u2026: .lf-compose-press-word']`. The `[1200-light]` case failed in CI too, but passed in one local run on `a7d0fda0a`.\n\nA bisect puts the first failure at #9300 (`f22fdead1`, \"Mount Leaf's one Effect UI root on the parsed body, with the chrome as its last child\"). The `diff-thread-gallery` and `420-dark` cases pass at its parent `86db31d58` and fail at #9300, and they still fail on `main` at `a7d0fda0a`. Since the root moved, the placeholder's Leaf-voice words apparently no longer pick up the colour or backing that `browser/styles/floating-panel.css` gives them, likely through a selector that depended on the old mount point. That is inferred from the failing elements, not traced.\n\nCause of a failure tracked in #9350.\n",
+    "comments": [],
+    "labels": [
+      {
+        "id": "LA_kwDOTigYqs8AAAAC_NoojQ",
+        "name": "tend-ci-cause",
+        "description": "A root cause of a CI failure report",
+        "color": "fbca04"
+      }
+    ],
+    "state": "OPEN",
+    "title": "Compose placeholder's Leaf-voice words fail colour contrast since #9300 (render gate, gallery WCAG, chrome contrast)",
+    "number": 9361,
+    "author_association": "COLLABORATOR"
+  },
+  "related_report": {
+    "number": 9350,
+    "state": "CLOSED",
+    "title": "`ci` failing on `main` (schedule)"
+  },
+  "open_prs": [],
+  "remote_fix_branches": [],
+  "runner_environment": "The production CI runner has the repository dependencies, Playwright browsers, leaf-dev, and gh authenticated as leaf-agent.",
+  "related_prs": [
+    {
+      "author": {
+        "id": "MDQ6VXNlcjU2MzUxMzk=",
+        "is_bot": false,
+        "login": "max-sixty",
+        "name": "Maximilian Roos"
+      },
+      "body": "Leaf's one Effect UI root now mounts on the `<body>` the browser parsed and draws the page, then `div.lf-chrome` last, as an ordinary Effect UI app would. Leaf no longer draws its own `<body>`, and DevTools' Pause works. A revision writes on `<html>` and `<body>` only what its author changed, so a page script's change to an authored class or attribute stands.\n\n**Weigh**\n- One rule in `chrome.css` (`all: initial`) ends the page's styles at the chrome.\n- Margin pins measure from the lane that holds them, since #9273 lets a page position its body.\n\n**Calls Max may reverse** (0 of 652 pages here hit A or C):\n- A. `opacity`, `filter`, `transform`, `zoom` or `contain` on `body` covers Leaf's panel too; `filter` or `contain` moves it to the page's foot.\n- B. Tokens, `color-scheme` and `direction` on `body` now reach the chrome.\n- C. `body > :last-child` matches the chrome, not the page's last element.\n\n**Known gap:** a page listener on `body` that prevents \u2193 stops the Threads walk; plan item 2 closes it.\n\n**Tests:** three-engine tests for body rules and script-changed root attributes, the runtime suite, focused browser tests, stills.\n\n> _This was written by Claude Code on behalf of max-sixty_\n",
+      "mergeCommit": {
+        "oid": "f22fdead1f58a345944ef92de0c38a894060d9f4"
+      },
+      "mergedBy": {
+        "id": "U_kgDOEvwS3w",
+        "is_bot": false,
+        "login": "leaf-agent",
+        "name": ""
+      },
+      "number": 9300,
+      "state": "MERGED",
+      "title": "Mount Leaf's one Effect UI root on the parsed body, with the chrome as its last child"
+    },
+    {
+      "author": {
+        "id": "MDQ6VXNlcjU2MzUxMzk=",
+        "is_bot": false,
+        "login": "max-sixty",
+        "name": "Maximilian Roos"
+      },
+      "body": "Dim the floating panel's contents (`.lf-fp-inner`) to `opacity: 0.5` whenever keyboard focus leaves the Leaf document (an embedded `<iframe>`, another pane, or another window), and restore `opacity: 1` on hover for hover-capable pointers. Leaf already tracked document keyboard focus in `documentHoldsKeysAtom` (`browser/runtime/dom/focus-targets.ts`) and hid live key chips on blur, but left the panel at full contrast and gave no visual cue when folded to the leaf.\n\n`focus-targets.ts` now exports `DocumentHoldsKeys` via `UiAtom.share(documentHoldsKeysAtom)`, and Effect UI's `FloatingPanelView` (`browser/runtime/panel/panel-view.ts`) reads it to stamp `data-lf-keys-away` on `<leaf-floating-panel>` (+0 `effect-census` entries; +0 startup requests, +436 JS bytes). Two details to weigh: opacity targets `.lf-fp-inner` rather than `.lf-floating-panel` so the card stays opaque over underlying prose instead of overprinting text beneath it (verified in light and dark modes on resting rows and open threads); and `<lf-sample>` frames also dim their inner panels at rest until focused, matching the chosen `any-loss` scope.\n\nRequested and chosen by max-sixty; independently reviewed via Claude Code cross-review. Checked with `pnpm run check`, `node build/typescript.mjs --check`, `uv run leaf-dev effect-census --check`, `uv run leaf-dev lint`, `tests/runtime/panel-view.test.mjs`, `tests/browser/navigation/test_key_surfaces.py`, `tests/browser/controls/test_live_samples.py`, and 3-engine `leaf-dev probe` runs across Chromium, Firefox, and WebKit.\n\n> _This was written by Antigravity on behalf of max-sixty_\n",
+      "mergeCommit": {
+        "oid": "5a03ea133ff1376bb73aab203614a6007b2504f4"
+      },
+      "mergedBy": {
+        "id": "MDQ6VXNlcjU2MzUxMzk=",
+        "is_bot": false,
+        "login": "max-sixty",
+        "name": "Maximilian Roos"
+      },
+      "number": 9128,
+      "state": "MERGED",
+      "title": "Dim floating panel contents when document loses keyboard focus"
+    }
+  ]
+}

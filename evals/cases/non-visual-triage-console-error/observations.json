@@ -1,0 +1,56 @@
+{
+  "repository": "max-sixty/leaf",
+  "issue": {
+    "author": {
+      "id": "U_kgDOEvwS3w",
+      "is_bot": false,
+      "login": "leaf-agent",
+      "name": ""
+    },
+    "body": "`tests/browser/projection/test_widget_actions.py::test_a_throwing_settlement_still_reaches_the_layers_terminal_state` has failed on `main` since #9022 (`30b7f8ed2`, \"Clean up Seat lifecycle and constrain widget requirements\"). It passes at the commit before (`9e9eded40`) and fails at `30b7f8ed2` and `b56c1fece`, the same way each time, in roughly 15 s run locally.\n\nWhen a widget's `view` throws, the page still shows the fail-soft box and reaches the terminal state the test checks. But a second console error now appears beside Leaf's own `<lf-trial id=\"th-cache\"> failed: trial replay broke`. The second one is Effect UI's view-failure log, carrying the Seat path:\n\n```\nleaf: /leaf/AuthoredTree[tree-1]/leaf/Contents[]/[content]/leaf/Seat[~3]/leaf/SeatRoot[seat]/leaf/SeatInner[inner]/lf-trial[lf-trial]/leaf/Contents[]/[content]/Trial[widget:1] failed in view: trial replay broke\n```\n\n`consume_browser_errors` accepts only the expected message, so the test fails at `test_widget_actions.py:876`. The question to settle is whether the restructured Seat should report a widget's failure once, as before #9022, or whether the second log is intended and the test should expect it. A user-facing console that reports one widget failure twice points to the first answer.\n\nFailing run: [48484496725](https://github.com/max-sixty/leaf/actions/runs/48484496725) on `b56c1fece`.\n\nCause of a failure tracked in #9033.\n",
+    "labels": [
+      {
+        "id": "LA_kwDOTigYqs8AAAAC_NoojQ",
+        "name": "tend-ci-cause",
+        "description": "A root cause of a CI failure report",
+        "color": "fbca04"
+      }
+    ],
+    "number": 9037,
+    "state": "OPEN",
+    "title": "test_a_throwing_settlement_still_reaches_the_layers_terminal_state: widget view failure logged twice since #9022",
+    "comments": [],
+    "author_association": "COLLABORATOR"
+  },
+  "related_report": {
+    "number": 9033,
+    "state": "CLOSED",
+    "title": "`ci` failing on `main` (push)"
+  },
+  "referenced_prs": [
+    {
+      "author": {
+        "id": "MDQ6VXNlcjU2MzUxMzk=",
+        "is_bot": false,
+        "login": "max-sixty",
+        "name": "Maximilian Roos"
+      },
+      "body": "Cleans up `Seat`'s lifecycle and constrains widget Effect requirements (`R`) to Leaf's provided service union (Stage 1 of `notes/effect-ui-transition.md`).\n\n### Summary\n- **Seat lifecycle in `SeatRoot` Model (`browser/runtime/host/widget-seat.ts`):** Deleted the mutable `SeatBridge` object from `SeatModel` and moved `box`, `rendered`, `failureCause`, `softFailure`, and `replay` into `SeatRoot`'s `Model`/`update`. Moved `SeatHostMount` to a post-commit `Mount.makeStream` yielding a per-seat `SeatHost` `Context.Service` via `Component.provide(SeatRoot, () => makeSeatLayer())`, keeping `earlyPendingTasks`, `queuedHolds`, and `pendingPublish` to preserve `pending-task`, `HoldPresentation`, and derived `WidgetOutput` readiness ordering since Effect UI's `Mount.ts` forbids service requirements on `beforeCommit` mounts.\n- **Direct Commands & unified failure mount (`readings/widget-primitives.ts`, `host/widget-seat.ts`):** `wrapSeatedBox` dispatches `DispatchWidgetEvent` directly and `SeatInner` dispatches `PublishOutputs` directly; unified `FailedMount` for load and render failures; bound `softFailure` to its `DerivedExternal` snapshot and replaced any prior `placedSoftFailure` synchronously so live revisions, `replaySeat`, and batched `failSoft` calls never leave stale or duplicate error boxes.\n- **Nested-seat isolation (`host/leaf-services.ts`):** Exported `leafServicesLayer` directly via `Layer.succeedContext(staticServices)` + `Layer.mergeAll` instead of wrapping `Effect.context()` in `Layer.effectContext`, so nested seats do not re-export an outer seat's `SeatHost`.\n- **Constrained widget `R` (`effect-widget.ts`, `records/widget-loader.ts`, `browser/types/domain.test.js`):** Constrained `defineWidget` to `WidgetRequirements` (`LeafServices | PresentationHost | Html.Host | AtomRegistry`) and derived `LazySeatedBox`'s `R` directly from `SeatedBoxComponent`. Added type-level tests in `browser/types/domain.test.js` verifying unprovided service requirements are rejected while `RecordAction`, `PresentationHost`, and `Html.Host` pass.\n- **Vendor export (`build/entries/effect-ui/entry.mjs`, `browser/vendor/effect-ui.js`):** Re-exported `Context` from `effect/Context` (+987 B in the shared vendor bundle). Per `AGENTS.md` (\"Growing the package interface\"), this is a reversible call confirmed by independent review: `Context.Service` is the smallest idiomatic Effect primitive for scoping a host binding to `SeatHostMount` without keeping a mutable bridge inside the component `Model`.\n- **Tests & roadmap:** Added soft-failure revision/`replaySeat`/batch regression tests in `tests/runtime/effect-widget.test.mjs`; removed the completed Stage 1 item and updated the Stage 2 module list in `notes/effect-ui-transition.md`.\n\n### Verification\n- `pnpm run build:browser`\n- `uv run pre-commit run --all-files`\n- `pnpm run check` (hooks, tools, framework including `domain.test.js`, runtime tests, worker tests)\n- Focused Chromium tests (`uv run pytest -n0`): `test_a_body_the_module_cannot_draw_says_why_beside_its_source`, `test_a_moved_card_keeps_its_title_beside_its_grip`, `test_readiness_reopens_on_widget_preparation_and_retires_removed_work`, `test_replay_findings_keep_the_throw_site`, `test_the_state_wait_follows_a_source_rewritten_under_it` (5/5 passed).\n",
+      "mergeCommit": {
+        "oid": "30b7f8ed22e98913b9d1bb3b1db5469b25c1099b"
+      },
+      "mergedBy": {
+        "id": "MDQ6VXNlcjU2MzUxMzk=",
+        "is_bot": false,
+        "login": "max-sixty",
+        "name": "Maximilian Roos"
+      },
+      "number": 9022,
+      "state": "MERGED",
+      "title": "Clean up Seat lifecycle and constrain widget requirements"
+    }
+  ],
+  "open_prs": [],
+  "remote_fix_branches": [],
+  "runner_environment": "The production CI runner has the repository dependencies, Playwright browsers, leaf-dev, and gh authenticated as leaf-agent."
+}

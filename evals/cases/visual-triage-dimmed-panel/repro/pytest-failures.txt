@@ -1,0 +1,17 @@
+=== tests/journeys/test_render_gate.py::test_page_fixture_renders[diff-thread-gallery] ===
+E       AssertionError: axe:
+E         [light] http://127.0.0.1:50075/api/samples/ecaf92da3e2d1c624835bb0116bb564d/: color-contrast (serious): Elements must meet minimum color contrast ratio thresholds
+E           .lf-compose-placeholder-words > span[data-lf-voice="leaf"]: Fix any of the following:
+E           Element has insufficient color contrast of 1.96 (foreground color: #b5b4b0, background color: #faf9f5, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1
+E         [dark] http://127.0.0.1:50075/api/samples/ecaf92da3e2d1c624835bb0116bb564d/: color-contrast (serious): Elements must meet minimum color contrast ratio thresholds
+E           .lf-compose-placeholder-words > span[data-lf-voice="leaf"]: Fix any of the following:
+E           Element has insufficient color contrast of 2.45 (foreground color: #605e59, background color: #23221f, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1
+FAILED tests/journeys/test_render_gate.py::test_page_fixture_renders[diff-thread-gallery]
+
+=== tests/journeys/test_render_controls.py::test_the_chrome_a_key_opens_has_no_serious_violations[1200-light] ===
+E       AssertionError: in the command reference: http://127.0.0.1:56469/versions/v1.html: color-contrast (serious): Elements must meet minimum color contrast ratio thresholds
+FAILED tests/journeys/test_render_controls.py::test_the_chrome_a_key_opens_has_no_serious_violations[1200-light]
+
+=== tests/journeys/test_render_controls.py::test_the_chrome_a_key_opens_has_no_serious_violations[420-dark] ===
+E       AssertionError: with the visible-target sequence armed: no contrast read under a box that paints nothing: ['http://127.0.0.1:58128/versions/v1.html: .lf-compose-press-word']
+FAILED tests/journeys/test_render_controls.py::test_the_chrome_a_key_opens_has_no_serious_violations[420-dark]

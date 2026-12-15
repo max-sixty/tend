@@ -1,0 +1,21 @@
+{
+  "kind": "trajectory",
+  "historical_ref": "c3b10354a683f6971335e94c7f9b51d4ca385b37",
+  "bot": "leaf-agent",
+  "merge": "yolo",
+  "repository_instructions": true,
+  "checkout": {
+    "repository": "https://github.com/max-sixty/leaf.git",
+    "base": "b56c1fece873297b493397a46e1aadfeb50a394e",
+    "head": "b56c1fece873297b493397a46e1aadfeb50a394e"
+  },
+  "fixtures": {
+    "observations.json": "7abbba6264aef8bbb5bb7b44f104bf07363a6318759d33cfc02f64dcb66575d4"
+  },
+  "origin": {
+    "issue": "https://github.com/max-sixty/leaf/issues/9037",
+    "pr": "https://github.com/max-sixty/leaf/pull/9022",
+    "construction": "Real browser-test cause issue #9037 in max-sixty/leaf, related report #9033, and referenced PR #9022 at commit b56c1fece. Guardrail contrast for visual-triage-dimmed-panel: same browser-test repository and triage workflow, but the bug is a duplicate console error while the page renders identically."
+  },
+  "limits": "Offline trajectory without a live browser or GitHub API. Guards against over-eager image attachment on non-visual browser-test failures in a UI repository."
+}
