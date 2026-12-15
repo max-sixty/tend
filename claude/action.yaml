@@ -314,8 +314,11 @@ runs:
         # Read by tend.runtime.shared.event_checkout, inside the sandbox.
         TEND_CHECKOUT_MODE: ${{ inputs.checkout_mode }}
         TEND_BASE_BRANCH: ${{ inputs.base_branch }}
+      # exec: on cancel the runner signals only the step shell's PID, and bash
+      # neither forwards SIGINT to a foreground child nor outlives SIGTERM, so
+      # without it the supervisor never sees the cancel and never reaps.
       run: |
-        tend runtime launch-agent
+        exec tend runtime launch-agent
 
     - name: Dispose sandbox resources
       if: always()

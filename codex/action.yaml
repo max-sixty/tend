@@ -289,8 +289,11 @@ runs:
       # runner.py preserves the final message even when codex exits non-zero.
       # Base64 keeps arbitrary agent output in one GITHUB_OUTPUT line; consumers
       # decode it with `base64 -d`.
+      # exec: on cancel the runner signals only the step shell's PID, and bash
+      # neither forwards SIGINT to a foreground child nor outlives SIGTERM, so
+      # without it the supervisor never sees the cancel and never reaps.
       run: |
-        tend runtime launch-agent
+        exec tend runtime launch-agent
 
     - name: Stop OpenAI Responses proxy
       if: always()
