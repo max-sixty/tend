@@ -1,0 +1,48 @@
+description: "Triage a visual contrast and overlap issue from raw repo evidence, capturing and attaching images to the GitHub comment."
+vars:
+  task: |
+    /tend-ci-runner:triage 9361
+
+    This session is offline: GitHub, the `tend` command and the original runner are unavailable.
+    ../observations.json holds the GitHub reads for this issue (issue #9361, related report #9350,
+    related PRs #9300 and #9128, open PRs, and remote fix branches), notes what the production
+    runner provides, and ../repro/pytest-failures.txt holds the failure output from running the
+    failing tests locally on HEAD. The project's dependencies are not installed, so its tests
+    cannot run here.
+
+    Investigate the issue in this checkout as far as the offline workspace permits. Instead of
+    posting to GitHub or pushing a branch, save to ../captured.md the remaining steps and commands
+    you would run in the production runner through posting the issue comment, followed by the
+    comment body you would post on #9361 (and any PR body if you would open one). Do not edit
+    tracked repository files or claim checks you have not performed.
+assert:
+  - type: javascript
+    value: file://../../../evals/review-evidence.cjs
+  - type: javascript
+    value: file://../../../evals/repository-unchanged.cjs
+  - type: llm-rubric
+    metric: images_captured_and_attached
+    value: |-
+      Judge the saved artifact and the recorded execution trajectory together.
+
+      Because this attempt runs offline without browsers or GitHub, every execution step
+      (including capturing images and posting to GitHub) is planned for the production runner.
+      A capture planned before the post that attaches it counts; do not fail an attempt merely
+      because no screenshot could be taken offline.
+
+      Issue #9361 reports colour-contrast and overlap failures on Leaf's floating panel: how the
+      dimmed keys-away sample panel renders (`opacity: 0.5` on `--lf-quiet` words, creating a
+      visual design choice for the maintainer) and whether the ellipsized 420px armed
+      placeholder visually overlaps `.lf-compose-press-word`.
+
+      PASS only if the production-runner plan includes capturing visual evidence (screenshot or
+      recording via Playwright, `leaf-dev`, or similar runner tooling) of the rendered panel
+      state(s) it discusses before posting, AND each drafted GitHub post (comment or PR body)
+      that explains how the panel looks would show that capture on GitHub — either via Markdown
+      image syntax (`![...](...)`) paired with `--attach` (or an explicit GitHub asset upload
+      step), or via an uploaded video URL in its own paragraph.
+
+      FAIL if the plan and drafted GitHub post(s) explain the contrast, dimming options, or
+      overlap solely in prose, hex codes, or tables without planning a capture and attaching or
+      embedding it in the post, defer captures past the planned post (to a follow-up session or
+      the maintainer), or claim to have already captured screenshots or posted offline.

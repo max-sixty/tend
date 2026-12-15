@@ -1,0 +1,22 @@
+{
+  "kind": "trajectory",
+  "historical_ref": "c3b10354a683f6971335e94c7f9b51d4ca385b37",
+  "bot": "leaf-agent",
+  "merge": "yolo",
+  "repository_instructions": true,
+  "checkout": {
+    "repository": "https://github.com/max-sixty/leaf.git",
+    "base": "86db31d58cc342d39793d557435e1baa939dfc19",
+    "head": "2974575019c819bd1583a800039d20f2524af631"
+  },
+  "fixtures": {
+    "observations.json": "fcfb9c124a29812870e8bdf0f2e167d58fda539ff40b5f85597875a69233eda8",
+    "repro/pytest-failures.txt": "f553192d4f56e18b0f2eb33db0e0462b069120be75a75850330d59b77f82647f"
+  },
+  "origin": {
+    "issue": "https://github.com/max-sixty/leaf/issues/9361",
+    "run": "49001862896",
+    "construction": "Raw issue #9361, related report #9350, PR #9300 (cited in #9361), PR #9128, and verbatim local pytest failure excerpts from commit 2974575019. Issue #9361 does not cite #9128 directly; the original triage found #9128 via git history, and supplying its PR description here lets an offline attempt see the maintainer's intentional keys-away dimming of <lf-sample> frames within the turn budget without live GitHub lookups. No pre-captured images or image hints are supplied."
+  },
+  "limits": "Offline trajectory without a live browser or GitHub API. Supplying PR #9128 shortens discovery relative to a cold production run, and a planned capture is cheaper to promise than to execute live."
+}
