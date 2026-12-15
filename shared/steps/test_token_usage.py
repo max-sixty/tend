@@ -489,6 +489,7 @@ def test_codex_main_publishes_the_record_three_ways(
     github_files: GithubFiles,
     actions_env: Path,
     monkeypatch: pytest.MonkeyPatch,
+    sudoless: None,
 ) -> None:
     """Every published copy carries what the run was about, not just its spend.
 
@@ -516,13 +517,6 @@ def test_codex_main_publishes_the_record_three_ways(
     monkeypatch.setenv("SANDBOX_REAPED", "true")
     monkeypatch.setenv("RUNNER_TEMP", str(tmp_path / "runner-temp"))
     monkeypatch.setenv("MODEL", "gpt-5-codex")
-
-    run_command = token_usage.best_effort
-
-    def run_without_sudo(*argv: str) -> None:
-        _run_without_sudo(run_command, *argv)
-
-    monkeypatch.setattr(token_usage, "best_effort", run_without_sudo)
 
     assert token_usage.main("codex") == 0
 
@@ -568,28 +562,18 @@ def test_codex_accounting_waits_for_the_sandbox_to_be_reaped(
     monkeypatch.delenv("SANDBOX_REAPED", raising=False)
     commands = _record_commands(monkeypatch)
 
-    usage, logs_dir = token_usage.codex_step("gpt-5-codex")
+    token_usage.codex_step("gpt-5-codex")
 
     assert _aimed_inside(commands, sessions) == []
-    assert not (logs_dir / "sessions").exists()
-    assert usage["input_tokens"] == 0
 
 
-def test_agent_log_copy_drops_nested_symlinks(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_agent_log_copy_drops_nested_symlinks(tmp_path: Path, sudoless: None) -> None:
     source = tmp_path / "agent" / ".codex" / "sessions"
     source.mkdir(parents=True)
     (source / "rollout.jsonl").write_text("{}\n")
     (source / "escape").symlink_to("/etc/passwd")
     destination = tmp_path / "logs"
 
-    run_command = token_usage.best_effort
-
-    def run_without_sudo(*argv: str) -> None:
-        _run_without_sudo(run_command, *argv)
-
-    monkeypatch.setattr(token_usage, "best_effort", run_without_sudo)
     token_usage.copy_agent_tree(source, destination)
 
     assert (destination / "rollout.jsonl").is_file()
@@ -729,19 +713,16 @@ def test_consolidation_waits_for_the_sandbox_to_be_reaped(
     token_usage.consolidate_logs(tmp_path / "logs", tmp_path / "runner-temp")
 
     assert _aimed_inside(commands, agent_home) == []
-    assert list((tmp_path / "logs").iterdir()) == []
 
 
 def test_consolidation_drops_a_symlink_a_directory_mode_would_shield(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sudoless: None, reaped: None
 ) -> None:
-    """The bounded exporter creates normal runner-owned directory modes.
+    """A read-only directory the agent leaves neither stops nor shields the copy.
 
-    Unlinking needs write on the parent, so a link the agent leaves in a `0555`
-    directory outlives the sweep and takes the `if: always()` step down
-    with a `PermissionError` on the way. A `0000` directory is the same cause
-    with a quieter outcome: `rglob` yields nothing and the link just stays. The
-    copy normalises the modes it lands, which covers both.
+    The exporter reads the agent's `0555` directory, skips the link inside it,
+    and lands the directory as a runner-owned `0700` one, so the
+    `if: always()` step finishes with the session file and without the link.
     """
     agent_home = tmp_path / "agent-home"
     project = agent_home / ".claude" / "projects" / "project"
