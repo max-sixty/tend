@@ -17,6 +17,7 @@ metadata:
 
 - Load `/tend-ci-runner:post-to-github` before composing or editing any PR or issue body.
 - Load `/tend-ci-runner:act-in-other-repos` if the target is another repository.
+- Load `/tend-ci-runner:push-commits` before the push that creates the PR's branch. Its **After the push** records the head for landing; under `yolo`, a PR whose opening push carries no record waits for a maintainer.
 
 ## Filing issues in this repo
 
