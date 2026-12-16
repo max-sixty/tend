@@ -11,9 +11,10 @@ uv run python evals/prepare.py
 npm --prefix evals run eval -- --output ../.tmp/evals/results.json
 ```
 
-The suite compares historical and current plugin guidance, three attempts per
-arm, with caching disabled. Both arms use the same current shared system prompt
-and model. Preparation replaces staged inputs; do not run it during an eval.
+The suite compares the plugin and shared system prompt at each case's
+`historical_ref` with those in the working tree, uncommitted edits included,
+three attempts per arm, with caching disabled. Both arms use the same model.
+Preparation replaces staged inputs; do not run it during an eval.
 Append `--filter-pattern "[Gg]allery"` to narrow the suite or
 `--filter-providers current` to run only current guidance. Failed assertions
 make Promptfoo exit nonzero; inspect individual results to distinguish them
@@ -52,8 +53,11 @@ Trajectory cases fetch pinned Git commits from this repo unless
 fetches ancestry for comparisons, so merge-base and normal three-dot PR diffs
 work even on longer branches; a single pinned tree needs no ancestry.
 They retain repository evidence, not the original runner's installed
-dependencies, processes or live GitHub state. Neither case type simulates
-GitHub or recreates the original production session.
+dependencies, processes or live GitHub state. When an attempt lacks a tool the
+production runner has, such as a browser, the grader can still judge the
+decision from the plan the agent saves to `captured.md` and the commands in its
+tool events, provided the rubric states that the tool is absent and what counts.
+Neither case type simulates GitHub or recreates the original production session.
 
 ## Behavior improvements
 
@@ -94,7 +98,8 @@ and results and experiment history in run artifacts.
 
 An agent chooses the historical event, starting brief, evidence and grading
 criteria. Preparation deterministically verifies file hashes, stages the
-pinned inputs and repository refs, and installs each arm's plugin:
+pinned inputs and repository refs, and installs each arm's plugin and shared
+system prompt:
 
 ```text
 past event → fresh brief + pinned files/refs → isolated attempt
@@ -121,8 +126,7 @@ An optional `executor_model` selects the same model for both arms of that case;
 preparation records the selection in test metadata and provenance.
 Repository instructions are evidence by default. Set
 `repository_instructions: true` when they should govern repository work in the
-attempt; the staged plugin still supplies Tend workflow guidance. Preserve the
-same policy in both arms.
+attempt; the staged plugin still supplies Tend workflow guidance.
 For a trajectory, `checkout` pins `base` and `head`, and may pin
 `previous_review_head` for an incremental review. The base and optional previous
 review head become local Git refs; the pinned head is checked out as detached HEAD.

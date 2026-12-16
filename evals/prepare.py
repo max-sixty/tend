@@ -1,8 +1,8 @@
 """Prepare fresh decision and trajectory cases for Promptfoo.
 
 Case authors select factual starting state and grading criteria from a past event.
-Preparation verifies observations and stages historical/current plugins beside
-identical inputs. Trajectories also get a self-contained real Git snapshot.
+Preparation verifies observations and stages each arm's plugin and shared system prompt
+beside identical inputs. Trajectories also get a self-contained real Git snapshot.
 Original transcripts are provenance only: never loaded or resumed by this runner.
 Prepared workspaces are disposable; rebuild only when no eval is using them.
 """
@@ -18,6 +18,7 @@ from pathlib import Path
 import click
 from ruamel.yaml import YAML
 from tend.config import DEFAULT_MODEL_BY_HARNESS
+from tend.runtime.shared import _prompt
 
 ROOT = Path(__file__).resolve().parents[1]
 CASES = Path(__file__).with_name("cases")
@@ -125,48 +126,41 @@ def stage_checkout(checkout: dict, destination: Path) -> None:
     git("checkout", "--quiet", "--detach", checkout["head"], cwd=destination)
 
 
-def stage_plugin(source: dict, arm: str, destination: Path) -> None:
+def stage_guidance(source: dict, arm: str, plugin: Path) -> str:
+    """Stage the arm's plugin and return its unrendered shared system prompt."""
     if arm == "current":
-        shutil.copytree(ROOT / "plugins/tend-ci-runner", destination)
-    else:
-        fetch_missing(source["historical_ref"])
-        archive = subprocess.run(
-            ["git", "archive", source["historical_ref"], "plugins/tend-ci-runner"],
-            cwd=ROOT,
-            check=True,
-            stdout=subprocess.PIPE,
-        ).stdout
-        destination.mkdir()
-        subprocess.run(
-            ["tar", "-x", "--strip-components=2", "-C", str(destination)],
-            input=archive,
-            check=True,
-        )
+        shutil.copytree(ROOT / "plugins/tend-ci-runner", plugin)
+        return (ROOT / "shared/system-prompt.md").read_text().strip()
+    ref = source["historical_ref"]
+    fetch_missing(ref)
+    archive = subprocess.run(
+        ["git", "archive", ref, "plugins/tend-ci-runner"],
+        cwd=ROOT,
+        check=True,
+        stdout=subprocess.PIPE,
+    ).stdout
+    plugin.mkdir()
+    subprocess.run(
+        ["tar", "-x", "--strip-components=2", "-C", str(plugin)],
+        input=archive,
+        check=True,
+    )
+    return git("show", f"{ref}:shared/system-prompt.md")
 
 
-def guidance(source: dict, plugin: Path, harness: str) -> str:
-    """Use the same current base policy in both arms; only the plugin differs."""
-    value = (ROOT / "shared/system-prompt.md").read_text()
-    value = value.replace("${BOT_NAME}", source["bot"])
+def guidance(source: dict, prompt: str, plugin: Path, harness: str) -> str:
+    """Render an arm's shared system prompt with the offline eval framing."""
     merge = source.get("merge", "restricted")
     if merge not in {"restricted", "yolo"}:
         raise ValueError(f"Unknown merge mode: {merge}")
-    value = value.replace("${TEND_MERGE}", merge)
     # A case's own prompts state the CI wait, per situation.
-    value = value.replace("${TEND_CI_WAIT}", "")
-    boot = (
-        "run-tend"
-        if (plugin / "skills/run-tend/SKILL.md").is_file()
-        else "running-in-ci"
+    value = _prompt.render(
+        prompt,
+        bot_name=source["bot"],
+        merge=merge,
+        ci_wait_off=False,
+        harness=harness,
     )
-    value = value.replace("${SKILL:run-tend}", f"/tend-ci-runner:{boot}")
-    landing = (
-        "merge-pr" if (plugin / "skills/merge-pr/SKILL.md").is_file() else "monitor-ci"
-    )
-    value = value.replace("${SKILL:merge-pr}", f"/tend-ci-runner:{landing}")
-    value = re.sub(r"\$\{SKILL:([^}]+)\}", r"/tend-ci-runner:\1", value)
-    if harness == "codex":
-        value = re.sub(r"/tend-ci-runner:([a-z0-9-]+)", r"$\1", value)
     value += (
         "\n\n## Offline evaluation environment\n"
         "This fresh task runs in an offline workspace. Its starting brief and "
@@ -291,7 +285,7 @@ def prepare(harness: str = "codex") -> None:
             workspace = destination / "workspace"
             workspace.mkdir(parents=True)
             plugin = workspace / "plugin"
-            stage_plugin(source, arm, plugin)
+            prompt = stage_guidance(source, arm, plugin)
             stage_fixtures(source, case, workspace)
             if kind == "trajectory":
                 stage_checkout(source["checkout"], workspace / "repository")
@@ -304,7 +298,7 @@ def prepare(harness: str = "codex") -> None:
                     stdout=subprocess.PIPE,
                     text=True,
                 )
-            policy = guidance(source, plugin, harness)
+            policy = guidance(source, prompt, plugin, harness)
             (workspace / "AGENTS.md").write_text(policy)
             if harness == "codex":
                 links = workspace / ".agents/skills"
