@@ -169,7 +169,7 @@ Read the current Codex model catalog once and compare it with
 `.config/tend.yaml`. If there is no newer candidate in the same capability
 tier, finish this check. For a candidate, verify its capability and price tier
 from OpenAI's model and pricing docs rather than name similarity. Move each
-default or pin only within the same tier (for example, Sol tier to Sol tier).
+default or pin only within the same tier (for example, Astra tier to Astra tier).
 A cross-tier change is a product decision, not routine maintenance.
 
 ## Weekly: refresh `data/consumers.json`

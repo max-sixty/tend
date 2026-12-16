@@ -91,7 +91,7 @@ jobs:
           merge: restricted
           openai_api_key: ${{ secrets.OPENAI_API_KEY }}
           codex_auth_json: ${{ secrets.CODEX_AUTH_JSON }}
-          model: gpt-6.2-sol
+          model: gpt-6.3-astra
           checkout_mode: base
           base_branch: ${{ github.event.repository.default_branch }}
           prompt: |2

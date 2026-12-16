@@ -257,7 +257,7 @@ def prepare(harness: str = "codex") -> None:
                     "id": "file://../../../evals/codex-provider.cjs"
                     if harness == "codex"
                     else "anthropic:claude-agent-sdk",
-                    "config": {"judge": True, "model": "gpt-6-sol"}
+                    "config": {"judge": True, "model": "gpt-6.3-astra"}
                     if harness == "codex"
                     else {
                         "model": "claude-sonnet-5",

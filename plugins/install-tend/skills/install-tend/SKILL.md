@@ -182,7 +182,7 @@ bot_name: <bot-name>
 # merge: yolo
 # For Codex:
 # harness: codex
-# model: gpt-6.2-sol
+# model: gpt-6.3-astra
 # Both harnesses optionally accept:
 # effort: medium   # passed to the selected harness CLI
 ```
