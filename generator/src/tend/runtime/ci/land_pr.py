@@ -1,23 +1,27 @@
 """Hand a reviewed PR's landing to the completion of its CI.
 
 Under `merge: yolo` with the review's CI wait off, no session waits ~an hour
-for a head's CI to land it. Records on the commit, each written by the
-session that knows its fact, carry the landing across instead:
+for a head's CI to land it. Records on the commit carry the landing across
+instead:
 
-* ``pushed <sha>`` — a session of this bot that pushes a PR head says so, as
-  a ``tend/land/pushed`` status on that commit. Only the bot's token can
-  create a status the bot created, so a head without one was not the bot's
-  push. A missing record errs safe: that head's landing stays with a
-  maintainer.
 * ``intend <pr> <sha> <base>`` — the review that settled everything about a
   head, except its CI, records the head for landing: a ``tend/land/<pr>``
   status whose description names the base the review judged and the checks
-  its CI policy skips. The head must carry a ``tend/land/pushed`` record or
-  belong to another bot's PR (Dependabot, Renovate), which no author will
-  land; ``intend`` refuses any other head, and a PR that has since moved off
-  that head or base. The record is itself a status, so creating it wakes
-  ``check`` too, and a check that finished between the review's read and the
-  record is not missed.
+  its CI policy skips. The head must be this bot's push or belong to another
+  bot's PR (Dependabot, Renovate), which no author will land; ``intend``
+  refuses any other head, and a PR that has since moved off that head or
+  base. Commit metadata doesn't establish who pushed, so the bot's push is
+  read from the head repository's activity log: its newest entry for the
+  PR's branch must name this bot as ``actor`` and the head as ``after``. A
+  ``branch_creation`` counts. Pushing sessions used to record their own
+  pushes as a status, since only they knew who pushed, but a session that
+  skipped the step (the push that opens a PR, most often) left a clean,
+  green head waiting for a maintainer; the log records every push without
+  the session's help. Any other pusher, or a head the log can't show
+  (a private fork, a deleted head repository), leaves its landing with a
+  maintainer. The record is itself a status, so creating it wakes ``check``
+  too, and a check that finished between the review's read and the record
+  is not missed.
 * ``check <sha>`` — tend-land runs this, with no agent, each time something
   that reports on a commit finishes: any of the repository's workflows but
   Tend's own, a commit status, or another app's check suite, so whatever its
@@ -43,13 +47,14 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import sys
+import urllib.parse
 from typing import Any, Literal
 
 from tend.runtime.ci import poll_pr_checks
 from tend.runtime.shared import _common, bot_identity
 
-PUSHED_CONTEXT = f"{poll_pr_checks.LAND_CONTEXT}/pushed"
 REPAIR_CONTEXT = f"{poll_pr_checks.LAND_CONTEXT}/repair"
 #: GitHub truncates a longer status description, which would lose the policy.
 DESCRIPTION_LIMIT = 140
@@ -163,19 +168,40 @@ def _status(repo: str, sha: str, name: str, description: str) -> None:
     _common.gh("api", f"repos/{repo}/statuses/{sha}", "-X", "POST", *fields)
 
 
-def pushed(sha: str) -> int:
-    """Record that this bot pushed *sha*, so its review may record a landing."""
-    repo = _common.repository()
-    _status(repo, sha, PUSHED_CONTEXT, "Pushed by this bot")
-    print(f"recorded {sha} as this bot's push")
-    return 0
+def pushed_by(repo: str, branch: str, sha: str, bot: str) -> bool:
+    """Whether *bot* made the newest push to *branch* of *repo*, leaving *sha*.
+
+    Read from the repository activity log, whose newest entry for a branch is
+    the push that set its current head. A log GitHub won't serve (a private
+    fork, a deleted repository) answers no.
+    """
+    ref = urllib.parse.quote(f"refs/heads/{branch}", safe="/")
+    try:
+        entries = _common.gh_json(
+            "api", f"repos/{repo}/activity?ref={ref}&per_page=1", quiet=True
+        )
+    except subprocess.CalledProcessError:
+        return False
+    if not isinstance(entries, list) or not entries:
+        return False
+    newest = entries[0]
+    return (
+        isinstance(newest, dict)
+        and _common.actor_login(newest.get("actor")) == bot
+        and newest.get("after") == sha
+    )
+
+
+def _pushed_by_bot(view: dict[str, Any], sha: str, bot: str) -> bool:
+    head_repo = (view.get("headRepository") or {}).get("nameWithOwner")
+    return bool(head_repo) and pushed_by(head_repo, view["headRefName"], sha, bot)
 
 
 def intend(pr: str, sha: str, base: str, *, skip: frozenset[str] = frozenset()) -> int:
     """Record that the review settled *sha* on *base* and it lands once green.
 
     Exit 3 records nothing and leaves the landing to a maintainer: the head
-    isn't the bot's push on a PR with a human or this bot as author, the PR
+    isn't this bot's push on a PR with a human or this bot as author, the PR
     moved off *sha* or *base*, or *skip* doesn't fit the record.
     """
     repo = _common.repository()
@@ -187,7 +213,7 @@ def intend(pr: str, sha: str, base: str, *, skip: frozenset[str] = frozenset()) 
         "--repo",
         repo,
         "--json",
-        "headRefOid,state,baseRefName,author",
+        "headRefOid,state,baseRefName,author,headRefName,headRepository",
     )
     if (
         view["state"] != "OPEN"
@@ -199,14 +225,10 @@ def intend(pr: str, sha: str, base: str, *, skip: frozenset[str] = frozenset()) 
             file=sys.stderr,
         )
         return 3
-    statuses = _common.gh_paginated(f"repos/{repo}/commits/{sha}/statuses")
-    if (
-        not view["author"]["is_bot"]
-        and _standing(statuses, PUSHED_CONTEXT, bot) is None
-    ):
+    if not view["author"]["is_bot"] and not _pushed_by_bot(view, sha, bot):
         print(
-            f"{sha} carries no record of this bot's push; "
-            "its landing stays with a maintainer",
+            f"the activity log doesn't show this bot pushing {sha} as the head "
+            f"of PR #{pr}; its landing stays with a maintainer",
             file=sys.stderr,
         )
         return 3

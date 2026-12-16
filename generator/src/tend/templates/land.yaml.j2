@@ -44,7 +44,7 @@ jobs:
   check:
     # Filtered here, before a runner is allocated, so the wake-up costs
     # nothing for events that can't land or repair anything: a pending status;
-    # Tend's own push and repair markers, which change no verdict; a workflow
+    # Tend's own repair marker, which changes no verdict; a workflow
     # run or check suite with no PR in this repository behind it (a push to
     # this repo's default branch or to a branch with no PR). A fork PR's run
     # lists no PR either, so a run from another repository passes.
@@ -52,7 +52,6 @@ jobs:
       <<fork_guard_prefix(cfg)>><<tend_enabled>> && (
         (github.event_name == 'status'
           && github.event.state != 'pending'
-          && github.event.context != 'tend/land/pushed'
           && github.event.context != 'tend/land/repair')
         || (github.event_name == 'workflow_run'
           && (github.event.workflow_run.pull_requests[0] != null

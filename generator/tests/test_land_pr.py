@@ -10,6 +10,7 @@ heads get a record at all.
 from __future__ import annotations
 
 import json
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +23,16 @@ GREEN: dict[str, list[str]] = {"pending": [], "failed": [], "unverified": []}
 RED = {**GREEN, "failed": ["ci / test url"]}
 OWN = {"login": BOT, "type": "User"}
 DEPENDABOT = {"login": "dependabot[bot]", "type": "Bot"}
+
+
+def push(**overrides: Any) -> dict[str, Any]:
+    """The newest activity-log entry for the PR's branch."""
+    return {
+        "activity_type": "push",
+        "actor": {"login": BOT},
+        "after": SHA,
+        **overrides,
+    }
 
 
 def status(context: str = "tend/land/7", **overrides: Any) -> dict[str, Any]:
@@ -143,12 +154,23 @@ class FakeGitHub:
             "state": "OPEN",
             "baseRefName": "main",
             "author": {"login": "alice", "is_bot": False},
+            "headRefName": "fix/thing",
+            "headRepository": {"nameWithOwner": "owner/repo"},
         }
-        self.statuses = [status(context="tend/land/pushed", description="Pushed")]
+        self.activity: list[dict[str, Any]] | None = [push()]
+        self.statuses: list[dict[str, Any]] = []
+        self.reads: list[tuple[str, ...]] = []
         self.writes: list[tuple[str, ...]] = []
 
     def json_call(self, *args: str, **_: Any) -> Any:
-        return {"login": BOT, "id": 4242} if args[:2] == ("api", "user") else self.view
+        if args[:2] == ("api", "user"):
+            return {"login": BOT, "id": 4242}
+        if args[0] == "api" and "/activity" in args[1]:
+            self.reads.append(args)
+            if self.activity is None:
+                raise subprocess.CalledProcessError(1, args, stderr="Not Found")
+            return self.activity
+        return self.view
 
     def paginated(self, *_: Any, **__: Any) -> list[dict[str, Any]]:
         return self.statuses
@@ -182,15 +204,44 @@ def test_intend_records_pr_reviewed_base_and_skipped_checks(
     assert json.loads(fields["description"]) == {"base": "main", "skip": ["bench"]}
 
 
-def test_intend_leaves_a_head_with_no_record_of_the_bots_push(
+def test_intend_reads_the_bots_push_from_the_activity_log(
     github: FakeGitHub,
 ) -> None:
-    """Who pushed is known to the session that pushed, and only the bot can
-    make a status the bot created; commit metadata says neither."""
-    github.statuses = []
+    """The log names who pushed each head, so the pushing session records
+    nothing; the branch's opening push counts like any other."""
+    assert land_pr.intend("7", SHA, "main") == 0
+    ((_, path, *_),) = github.reads
+    assert path.startswith("repos/owner/repo/activity?ref=refs/heads/fix/thing&")
+    github.activity = [push(activity_type="branch_creation")]
+    assert land_pr.intend("7", SHA, "main") == 0
+
+
+@pytest.mark.parametrize(
+    "activity",
+    [
+        [push(actor={"login": "eve"})],
+        # The bot pushed earlier; someone else's push set the head.
+        [push(actor={"login": "eve"}), push(after="b" * 40)],
+        # The bot's newest push left another head (a force-push since).
+        [push(after="b" * 40)],
+        [],
+        # A log GitHub won't serve: a private fork, a deleted repository.
+        None,
+    ],
+    ids=["other-pusher", "other-pusher-newest", "other-head", "empty", "unreadable"],
+)
+def test_intend_leaves_a_head_the_log_doesnt_show_the_bot_pushing(
+    github: FakeGitHub, activity: list[dict[str, Any]] | None
+) -> None:
+    github.activity = activity
     assert land_pr.intend("7", SHA, "main") == 3
-    github.statuses = [status(context="tend/land/pushed", creator={"login": "eve"})]
+    assert github.writes == []
+
+
+def test_intend_leaves_a_pr_whose_head_repository_is_gone(github: FakeGitHub) -> None:
+    github.view["headRepository"] = None
     assert land_pr.intend("7", SHA, "main") == 3
+    assert github.reads == []
     assert github.writes == []
 
 
@@ -198,7 +249,7 @@ def test_intend_needs_no_record_of_a_push_on_another_bots_pr(
     github: FakeGitHub,
 ) -> None:
     """Dependabot pushes its own heads, and no author will land them."""
-    github.statuses = []
+    github.activity = [push(actor={"login": "dependabot[bot]"})]
     github.view["author"] = {"login": "app/dependabot", "is_bot": True}
     assert land_pr.intend("7", SHA, "main") == 0
     (write,) = github.writes
@@ -226,13 +277,6 @@ def test_intend_refuses_a_policy_the_record_cannot_hold(github: FakeGitHub) -> N
     skip = frozenset(f"a long advisory check name {n}" for n in range(6))
     assert land_pr.intend("7", SHA, "main", skip=skip) == 3
     assert github.writes == []
-
-
-def test_pushed_records_the_bots_push(github: FakeGitHub) -> None:
-    assert land_pr.pushed(SHA) == 0
-    (write,) = github.writes
-    assert _fields(write)["context"] == "tend/land/pushed"
-    assert f"repos/owner/repo/statuses/{SHA}" in write
 
 
 def test_check_names_every_eligible_pr_at_the_commit(
