@@ -85,35 +85,46 @@ def test_fixture_evidence_is_verified_including_cached_logs(tmp_path, monkeypatc
 
 
 @pytest.mark.parametrize("harness", ["codex", "claude"])
-def test_merge_policy_points_to_each_plugins_available_action(
+def test_each_arm_renders_its_own_shared_system_prompt(
     repository, tmp_path, monkeypatch, harness
 ):
-    prompt = repository / "shared/system-prompt.md"
-    prompt.write_text(
-        "Current policy for ${BOT_NAME}: under ${TEND_MERGE}, "
-        "follow ${SKILL:merge-pr}. Start with ${SKILL:run-tend}.\n"
+    system_prompt = repository / "shared/system-prompt.md"
+    system_prompt.write_text(
+        "Historical policy for ${BOT_NAME}: under ${TEND_MERGE},${TEND_CI_WAIT} "
+        "follow ${SKILL:monitor-ci}. Start with ${SKILL:run-tend}.\n"
     )
     monitor = repository / "plugins/tend-ci-runner/skills/monitor-ci/SKILL.md"
     monitor.parent.mkdir(parents=True)
     monitor.write_text("Legacy CI and landing action.\n")
-    historical_ref = commit(repository, "Legacy plugin with CI and landing action")
+    historical_ref = commit(repository, "Legacy plugin and system prompt")
+    # Uncommitted current-arm edits should reach only the current arm.
+    system_prompt.write_text(
+        "Current policy for ${BOT_NAME}: under ${TEND_MERGE},${TEND_CI_WAIT} "
+        "follow ${SKILL:merge-pr}. Start with ${SKILL:run-tend}.\n"
+    )
     merge = repository / "plugins/tend-ci-runner/skills/merge-pr/SKILL.md"
     merge.parent.mkdir(parents=True)
     merge.write_text("Dedicated landing action.\n")
     monkeypatch.setattr(prepare, "ROOT", repository)
-    source = {"kind": "focused", "bot": "tend-agent", "merge": "yolo"}
-    source["historical_ref"] = historical_ref
+    source = {
+        "kind": "focused",
+        "bot": "tend-agent",
+        "merge": "yolo",
+        "historical_ref": historical_ref,
+    }
     prefix = "$" if harness == "codex" else "/tend-ci-runner:"
-    for arm, target in (("historical", "monitor-ci"), ("current", "merge-pr")):
+    for arm, label, target in (
+        ("historical", "Historical", "monitor-ci"),
+        ("current", "Current", "merge-pr"),
+    ):
         plugin = tmp_path / arm
-        prepare.stage_plugin(source, arm, plugin)
-        policy = prepare.guidance(source, plugin, harness)
+        prompt = prepare.stage_guidance(source, arm, plugin)
+        policy = prepare.guidance(source, prompt, plugin, harness)
         assert (
-            f"Current policy for tend-agent: under yolo, follow {prefix}{target}. "
-            f"Start with {prefix}run-tend.\n"
+            f"{label} policy for tend-agent: under yolo, follow {prefix}{target}. "
+            f"Start with {prefix}run-tend."
         ) in policy
         assert (plugin / "skills" / target / "SKILL.md").is_file()
-        assert "${SKILL:" not in policy
 
 
 @pytest.mark.parametrize("harness", ["codex", "claude"])
@@ -248,6 +259,7 @@ def test_trajectory_checkout_is_pinned_and_independent(
     assert git(destination, "show", "HEAD:README.md") == "Requested review tree"
     policy = prepare.guidance(
         {"kind": "trajectory", "bot": "tend-agent"},
+        "",
         repository / "plugins/tend-ci-runner",
         "codex",
     )
@@ -270,6 +282,9 @@ def test_commits_no_branch_reaches_are_fetched_from_origin(
     (upstream / "plugins/tend-ci-runner/skills/run-tend/SKILL.md").write_text(
         "---\nname: run-tend\n---\nGuidance at the pull request's head.\n"
     )
+    (upstream / "shared/system-prompt.md").write_text(
+        "System prompt at the pull request's head for ${BOT_NAME}.\n"
+    )
     head = commit(upstream, "Pull request head")
     git(upstream, "update-ref", "refs/pull/1/head", head)
     git(upstream, "reset", "--quiet", "--hard", base)
@@ -278,7 +293,8 @@ def test_commits_no_branch_reaches_are_fetched_from_origin(
         git(clone, "cat-file", "-e", f"{head}^{{commit}}")
 
     plugin = tmp_path / "historical"
-    prepare.stage_plugin({"historical_ref": head}, "historical", plugin)
+    prompt = prepare.stage_guidance({"historical_ref": head}, "historical", plugin)
+    assert "System prompt at the pull request's head" in prompt
     assert "pull request's head" in (plugin / "skills/run-tend/SKILL.md").read_text()
 
     destination = tmp_path / "checkout"
