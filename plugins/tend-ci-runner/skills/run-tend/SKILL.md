@@ -70,8 +70,7 @@ work is complete, finish the landing decision per `/tend-ci-runner:merge-pr`.
 `tend-ci-failures` reports only the branches it watches, so on a PR branch the
 one other owner is tend-land, which repairs only a PR with no human author. When
 the prompt says the review's CI wait is off, under `yolo`, a push to a PR with no
-human author hands its CI and landing to tend-land: record the push and neither
-poll nor merge (**Which heads to poll** in `/tend-ci-runner:monitor-ci`). A push
+human author hands its CI and landing to tend-land: neither poll nor merge (**Which heads to poll** in `/tend-ci-runner:monitor-ci`). A push
 to a PR with a human author stays yours to poll, since no other session repairs
 it, except a review's own fix, which **Without the CI wait** in
 `/tend-ci-runner:review`'s `references/approving.md` hands to the queued review.

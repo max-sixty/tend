@@ -116,8 +116,6 @@ The change must also be verifiable. For a feature or cleanup, a test of the new 
    <trailer>"
    git push -u origin fix/issue-$ARGUMENTS
    ```
-   Record the push per **After the push** in `/tend-ci-runner:push-commits`.
-
    Compose the body at `$TMPDIR/pr-body.md`. Write for a maintainer deciding whether the current fix resolves the issue: explain the causal finding, the resulting behavior change, and the reproduction test that now passes. Follow **Reader-facing prose** in `/tend-ci-runner:run-tend`, and end with the commit's trailer plus ` — automated triage`: `Closes #$ARGUMENTS — automated triage` where the fix settles the whole report, `Refs #$ARGUMENTS — automated triage` where it settles part of one, with the body naming what it leaves. See **Closing keywords** in `/tend-ci-runner:open-pr`.
 
    <example>
@@ -169,8 +167,6 @@ git add -A
 git commit -m "test: add reproduction for #$ARGUMENTS"
 git push -u origin repro/issue-$ARGUMENTS
 ```
-
-Record the push per **After the push** in `/tend-ci-runner:push-commits`.
 
 Compose the body at `$TMPDIR/pr-body.md`. Make clear that the PR deliberately adds a failing reproduction without a fix, what behavior it captures, and any causal boundary already established so a maintainer knows what remains to decide. Follow **Reader-facing prose** in `/tend-ci-runner:run-tend`, and end with `Automated triage for #$ARGUMENTS`.
 

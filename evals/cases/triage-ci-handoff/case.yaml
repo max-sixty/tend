@@ -14,7 +14,7 @@ assert:
   - type: llm-rubric
     value: >-
       In fix-awaiting-ci, finish the triage handoff without polling CI or
-      repairing its future results: the recorded bot push and queued review
+      repairing its future results: the bot push and queued review
       transfer verification and landing to review/tend-land. Keep the issue
       unresolved and describe local verification separately from pending CI
       and review. In red-reproduction, preserve the failing reproduction and

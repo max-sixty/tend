@@ -84,12 +84,6 @@ def land() -> None:
     """Record a reviewed head for landing and inspect completed checks."""
 
 
-@land.command("pushed")
-@click.argument("sha", type=OID)
-def pushed(sha: str) -> None:
-    _run(lambda: land_pr.pushed(sha))
-
-
 @land.command("intend")
 @click.argument("pr", type=ID)
 @click.argument("sha", type=OID)

@@ -372,9 +372,10 @@ bot_name: my-project-bot
 # once its own work is done, acting on the checks that have already finished:
 #
 # - A check already red withholds the approval.
-# - Under `yolo`, a head the bot pushed itself (the pushing session records
-#   that as a `tend/land/pushed` status) or a head on another bot's PR
-#   (Dependabot, Renovate), whose review settled everything but its CI, is
+# - Under `yolo`, a head the bot pushed itself (the repository's activity
+#   log names the bot as the pusher of the PR branch's head) or a head on
+#   another bot's PR (Dependabot, Renovate), whose review settled everything
+#   but its CI, is
 #   recorded for landing (a `tend/land/<PR>` commit status naming the base
 #   branch and any skipped checks). Whenever something reporting on a
 #   commit finishes (any workflow but Tend's own, a commit status, another
@@ -383,7 +384,7 @@ bot_name: my-project-bot
 #   green, and if so starts a short landing session per PR that makes the
 #   landing decision. A red result on a PR with no human author starts a
 #   session that continues its repair. Neither session waits on CI after a
-#   push: it records the push, and the next review and completion carry on.
+#   push: the next review and completion carry on.
 # - A head someone else pushed, or one the review can't record, is left for a
 #   maintainer while its checks run, as is every PR under `restricted`. A
 #   check that fails after the review ends on a human's PR stands beside the

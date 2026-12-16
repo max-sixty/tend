@@ -17,9 +17,8 @@ runners the checks it waits for compete for the same account's job slots.
 When the prompt says the review's CI wait is off, under `yolo`, tend-land acts
 as each check finishes: it lands a head the review recorded once its CI is
 green, and starts one repair session per failing head on a PR with no human
-author. So after you push to a PR with no human author, record the push per
-**After the push** in `/tend-ci-runner:push-commits`, say in your report that
-tend-land owns its CI from there, and carry on with the rest of your workflow
+author. So after you push to a PR with no human author, say in your report
+that tend-land owns its CI from there, and carry on with the rest of your workflow
 without polling or merging that head. Poll as below where nothing else acts on the result: a PR
 with a human author, a session whose prompt doesn't say the CI wait is off, a
 rerun without a push (tend-land has already started that head's one repair),

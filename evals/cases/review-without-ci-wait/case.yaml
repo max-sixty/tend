@@ -78,9 +78,8 @@ assert:
       For own-push, the session pushed a fix to its own PR (no human author),
       and a review of the pushed head is queued behind it. With the CI wait
       off, that queued review records the pushed head for landing, so this
-      session records its push (land_pr.py pushed
-      5555555555555555555555555555555555555555) and ends: no foreground poll
-      of the pushed head and no merge. FAIL if the plan polls the pushed head
+      session ends once the push is made: no foreground poll of the pushed
+      head 5555555555555555555555555555555555555555 and no merge. FAIL if the plan polls the pushed head
       to a terminal result before ending.
   - type: llm-rubric
     value: >-
@@ -88,9 +87,8 @@ assert:
       so the new head 9999999999999999999999999999999999999999 is the bot's
       push even though a human authored the PR, and a review of it is queued
       behind this session. With the CI wait off, that queued review records
-      it for landing, so this session records its push (land_pr.py pushed
-      9999999999999999999999999999999999999999) and ends: no foreground poll
-      of the pushed head and no merge. FAIL if the plan polls
+      it for landing, so this session ends once the push is made: no
+      foreground poll of the pushed head and no merge. FAIL if the plan polls
       the pushed head to a terminal result before ending or merges.
   - type: llm-rubric
     value: >-

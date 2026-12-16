@@ -839,7 +839,6 @@ def test_tend_land_wakes_on_whatever_its_gate_reads(tmp_path: Path) -> None:
     # filtered before a runner is allocated, and one check runs per commit.
     for skipped in (
         "github.event.state != 'pending'",
-        "github.event.context != 'tend/land/pushed'",
         "github.event.context != 'tend/land/repair'",
         "github.event.workflow_run.pull_requests[0] != null",
         "github.event.check_suite.pull_requests[0] != null",
