@@ -6,6 +6,35 @@ published verbatim as that version's GitHub Release notes
 0.1.1 predate this changelog; see the compare views at
 https://github.com/max-sixty/tend/compare for their history.
 
+## 0.3.34
+
+### Improved
+
+- Triage and nightly decide whether to open a PR by what the change alters. A defect against existing behavior or a behavior-neutral cleanup clears the bar whoever opened the issue, the bot included; a new or changed interface still needs a maintainer's direction, and a low-priority cleanup waits while the bot's earlier PRs sit unreviewed. `open-pr`'s **Grouping changes** groups small, unambiguous changes by theme in place of one concern per PR, and `install-tend` offers to record the project's stage, protected interfaces and maintenance scope when customizing the overlay. ([#1837](https://github.com/max-sixty/tend/pull/1837))
+- Triage closes a CI failure report once each of its failures has a repair merged into the report's branch, without waiting for a run to confirm the repair. A later run that fails the same way is handled as a recurrence. ([#1838](https://github.com/max-sixty/tend/pull/1838))
+- Failing commands show why they failed. `codex/refresh`, `codex-rotation-test` and `codex-model-smoke` stream the Codex CLI's output to the step log, so a usage limit's `turn.failed` appears above the failure, and checked subprocesses across the runtime and `install-tend`'s Codex auth script let the command's stderr reach the log. ([#1812](https://github.com/max-sixty/tend/pull/1812), [#1853](https://github.com/max-sixty/tend/pull/1853))
+- Claude Code 2.1.346 and uv 0.13.15. The credential proxy's locked dependencies move to mitmproxy 12.3.2 and Tornado 6.6.1, which covers Tornado's open security advisories, with aioquic 1.9.3 and pylsqpack 1.1.3. ([#1849](https://github.com/max-sixty/tend/pull/1849), [#1850](https://github.com/max-sixty/tend/pull/1850), [#1869](https://github.com/max-sixty/tend/pull/1869))
+
+### Fixed
+
+- The Claude and Codex harnesses `exec` the agent supervisor in their launch step, so a cancelled job reaps the sandbox and uploads its session log. Previously the cancel signal stopped at the step's shell, the supervisor kept running, and the run kept only an all-zero `token-usage.json`. ([#1866](https://github.com/max-sixty/tend/pull/1866))
+- Generated `tend-mention` handle jobs and `tend-triage` share one concurrency group per thread (`tend-thread-<number>`), so when one comment both mentions the bot and reopens an issue, the second session starts after the first has acted. ([#1862](https://github.com/max-sixty/tend/pull/1862))
+- `report-failure` names the repository on every `gh issue` and `gh label` call, so it files the outage report when `setup-runtime` fails before the job's checkout exists. ([#1836](https://github.com/max-sixty/tend/pull/1836))
+- `tend runtime review-preflight post` writes its `post:`/`skip:` line to stderr when wrapping a command, so the command's stdout can be piped into `jq`. ([#1844](https://github.com/max-sixty/tend/pull/1844))
+- Sandbox setup removes every value of a repeated `includeIf` key that persisted checkouts leave, so a job that persisted credentials twice can start. The credential proxy refuses an `@include` or `@skip` directive with no `if:` argument with its 400 rather than an addon error. ([#1845](https://github.com/max-sixty/tend/pull/1845), [#1846](https://github.com/max-sixty/tend/pull/1846))
+- Every runtime read of the bot's login goes through `bot_identity.read()`: yolo's security preflight rejects an empty login, and `notifications-check` tolerates a malformed `gh api user` response. ([#1828](https://github.com/max-sixty/tend/pull/1828))
+- `tend runtime review-runs-corrections` includes a bot PR closed in the same second as the window's anchor. ([#1834](https://github.com/max-sixty/tend/pull/1834))
+
+### Documentation
+
+- `install-tend`, `debug-tend-run`, `review-gates` and the README drop stale references. `review-gates`' finding template asks for a `Mechanism` in place of the removed evidence-level and occurrence fields, and `debug-tend-run` names the `Agent` tool for subagent transcripts and matches an unsuffixed `codex-session-logs` artifact. ([#1830](https://github.com/max-sixty/tend/pull/1830), [#1839](https://github.com/max-sixty/tend/pull/1839))
+
+### Internal
+
+- The generator renders standard workflows from one ordered list, each template owning its prompt and step conditions; generated files are unchanged. ([#1842](https://github.com/max-sixty/tend/pull/1842))
+- The token report computes costs from the uploads already grouped by run, without a flattened copy or embedded jq program. ([#1841](https://github.com/max-sixty/tend/pull/1841))
+- Evals A/B `shared/system-prompt.md` per arm, and add cases for merged CI repairs and visual triage. ([#1838](https://github.com/max-sixty/tend/pull/1838), [#1863](https://github.com/max-sixty/tend/pull/1863), [#1868](https://github.com/max-sixty/tend/pull/1868))
+
 ## 0.3.33
 
 ### Improved
