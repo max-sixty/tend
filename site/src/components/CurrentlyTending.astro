@@ -8,27 +8,14 @@
 <a id="currently-tending" class="currently-tending" href="#recent-activity" data-state="loading" data-pulse="idle">&nbsp;</a>
 
 <script>
-  import { fetchJson, liveData } from "../lib/api";
+  import {
+    fetchJson,
+    liveData,
+    shortRepo,
+    type Activity,
+    type CurrentlyTending,
+  } from "../lib/api";
   import { relativeTime } from "../lib/time";
-
-  interface Run {
-    repo: string;
-  }
-  interface Bucket {
-    recent?: Array<{ at: string }>;
-  }
-  interface Activity {
-    prs?: Bucket;
-    issues?: Bucket;
-    reviews?: Bucket;
-    comments?: Bucket;
-  }
-
-  // Drop the org — the pulse already has plenty to say. Mirrors Activity.astro.
-  function shortRepo(repo: string): string {
-    const i = repo.indexOf("/");
-    return i === -1 ? repo : repo.slice(i + 1);
-  }
 
   // Up to `cap` names with Oxford-comma joining, then "and N other(s)" for the
   // tail. The expensive detail (workflow, target, elapsed) lives in the
@@ -49,7 +36,7 @@
     el.textContent = text;
   }
 
-  liveData<{ currently_tending?: Run[] }>(
+  liveData<CurrentlyTending>(
     "/currently-tending",
     "currently-tending",
     async (data, el) => {

@@ -24,18 +24,7 @@
 </section>
 
 <script>
-  import { liveData } from "../lib/api";
-
-  interface Bucket {
-    count: number;
-    count_this_week: number;
-  }
-  interface Activity {
-    prs: Bucket;
-    issues: Bucket;
-    reviews: Bucket;
-    comments: Bucket;
-  }
+  import { liveData, type Activity } from "../lib/api";
 
   function format(n: number): string {
     return n.toLocaleString();
