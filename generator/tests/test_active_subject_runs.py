@@ -20,6 +20,8 @@ from tests import GH_PREAMBLE, fake_bin, runtime_command, tool_path
 ACTIVE_SUBJECT_RUNS = "active-subject-runs"
 SUBJECT_URL = "https://api.github.com/repos/owner/repo/pulls/4082"
 TITLE = "fix: keep the resolved workspace root across retries"
+# Review and mention runs are named `#<number> <title>`.
+RUN_TITLE = f"#4082 {TITLE}"
 OWN_RUN_ID = 999
 
 # One runs file per status, so a fake `gh` answers `status=queued` with the
@@ -60,7 +62,7 @@ def _run(
     rid: int,
     name: str,
     status: str,
-    title: str = TITLE,
+    title: str = RUN_TITLE,
     created_ago_hours: float = 0.25,
     updated_ago_hours: float | None = None,
 ) -> dict:
@@ -147,11 +149,28 @@ def test_a_run_named_for_its_subject_keeps_its_workflow_identity(
     which GitHub reports as the run's `name` too, so workflow identity comes
     from the workflow file."""
     run = _run(110, "tend-mention", "in_progress")
-    run["name"] = TITLE
+    run["name"] = RUN_TITLE
     _stage(env, "in_progress", run)
     assert [(run["id"], run["name"]) for run in _subject_runs(env)] == [
         (110, "tend-mention")
     ]
+
+
+def test_a_run_holds_its_subject_by_number_not_by_title(
+    env: dict[str, str],
+) -> None:
+    """A session can retitle its PR while it runs, and two subjects can share a
+    title. The run-name's number is the key either way: the run named for
+    #4082 before a rename still holds it, and one for #77 never does."""
+    _stage(
+        env,
+        "in_progress",
+        _run(
+            120, "tend-mention", "in_progress", title="#4082 the title before a rename"
+        ),
+        _run(121, "tend-review", "in_progress", title=f"#77 {TITLE}"),
+    )
+    assert [run["id"] for run in _subject_runs(env)] == [120]
 
 
 def test_a_tend_land_session_owns_the_pr_its_job_names(
@@ -353,23 +372,18 @@ def test_batch_ownership_uses_issue_numbers_not_issue_titles(
     assert [run["id"] for run in _subject_runs(env)] == [201]
 
 
-def test_invalid_batches_do_not_hide_valid_or_legacy_subject_owners(
+def test_invalid_batches_do_not_hide_valid_subject_owners(
     env: dict[str, str],
 ) -> None:
-    """A malformed dispatch fails selection, not every later ownership read.
-
-    Runs created before the batch rollout still carry the issue title and
-    retain ownership until they finish.
-    """
+    """A malformed dispatch fails selection, not every later ownership read."""
     _stage(
         env,
         "queued",
         _run(201, "tend-triage", "queued", title="triage oops"),
         _run(202, "tend-triage", "queued", title="triage [true]"),
         _run(203, "tend-triage", "queued", title="triage [4082]"),
-        _run(204, "tend-triage", "queued", title=TITLE),
     )
-    assert [run["id"] for run in _subject_runs(env)] == [203, 204]
+    assert [run["id"] for run in _subject_runs(env)] == [203]
 
 
 def test_batch_releases_completed_subjects_while_other_legs_continue(

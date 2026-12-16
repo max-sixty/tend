@@ -43,7 +43,9 @@ sub-minute freshness budget, so both live on the one Worker.
 ```
 
 Source: `GET /repos/{owner}/{repo}/actions/runs?status=in_progress` per
-consumer, filtered to workflows whose `name` starts with `tend-`.
+consumer, filtered to runs whose workflow file is `.github/workflows/tend-*`.
+A run's `name` is its `run-name` where the workflow sets one, so the file,
+not the name, identifies the workflow.
 
 **UI fallback:** when `currently_tending` is empty or the Worker request
 fails, the UI falls back to showing "last tended N min ago" from the most

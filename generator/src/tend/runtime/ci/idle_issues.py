@@ -146,11 +146,10 @@ def main() -> int:
         for issue in issues
         if active_subject_runs.subject_runs(
             runs,
-            subject_title=issue["title"],
+            subject_number=issue["number"],
             own_run_id=own_run_id,
             now=now,
             job_subjects=job_subjects,
-            subject_number=issue["number"],
         )
     }
     bot, _ = bot_identity.read()

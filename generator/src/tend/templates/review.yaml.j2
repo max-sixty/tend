@@ -2,6 +2,9 @@
 {% set prompt = wf.prompt.replace('{pr_number}', pr) or cfg.default_prompt(name, pr) %}
 <<header>>
 name: tend-review
+# Named for the PR's number first: the notifications poll and the sweeps find
+# the run that holds a PR by that number, which a retitle doesn't change.
+run-name: "#${{ github.event.pull_request.number }} ${{ github.event.pull_request.title }}"
 on:
   pull_request_target:
     types: [opened, synchronize, ready_for_review, reopened]

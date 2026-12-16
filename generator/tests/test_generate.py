@@ -1437,10 +1437,11 @@ def test_mention_handles_pull_request_review(tmp_path: Path) -> None:
     relay_wf = yaml.safe_load(workflows["tend-mention-relay.yaml"].content)
 
     assert set(relay_wf["on"]) == {"pull_request_review", "pull_request_review_comment"}
-    # A relayed run is named for its PR, as an issue or comment run is by
-    # default, so the notifications poll sees which subject it holds.
+    # A run is named for its subject's number, relayed or not, so ownership
+    # checks see which subject it holds whatever its title becomes.
     assert data["run-name"] == (
-        "${{ github.event.client_payload.title || github.event.issue.title }}"
+        "#${{ github.event.client_payload.pr || github.event.issue.number }}"
+        " ${{ github.event.client_payload.title || github.event.issue.title }}"
     )
     assert relay_wf["on"]["pull_request_review"] == {"types": ["submitted"]}
     assert set(relay_wf["jobs"]) == {"relay"}

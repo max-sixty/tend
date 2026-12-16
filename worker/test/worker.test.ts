@@ -5,6 +5,7 @@ const originalFetch = globalThis.fetch;
 interface RunsResponse {
   workflow_runs: Array<{
     name: string;
+    path: string;
     display_title?: string;
     run_started_at: string;
     html_url: string;
@@ -30,7 +31,7 @@ afterEach(() => {
 });
 
 describe("fetchRepoRuns", () => {
-  it("filters to tend-* workflows and shapes the entry", async () => {
+  it("keeps Tend's workflows by file and shapes the entry", async () => {
     const { __test } = await import("../src/index");
     const responses = new Map<string, unknown>([
       [
@@ -38,26 +39,42 @@ describe("fetchRepoRuns", () => {
         {
           workflow_runs: [
             {
-              name: "tend-review",
-              display_title: "Fix the bug",
+              // GitHub reports a run-name as the run's `name`, so the
+              // workflow comes from `path`.
+              name: "#42 Fix the bug",
+              path: ".github/workflows/tend-review.yaml",
+              display_title: "#42 Fix the bug",
               run_started_at: "2026-05-10T17:00:00Z",
               html_url: "https://github.com/o/r/actions/runs/1",
               pull_requests: [{ number: 42 }],
             },
             {
               name: "ci",
+              path: ".github/workflows/ci.yaml",
               run_started_at: "2026-05-10T17:01:00Z",
               html_url: "https://github.com/o/r/actions/runs/2",
             },
             {
-              name: "tend-triage",
-              display_title: "Bug: thing is broken",
+              // A mention on an issue: no `pull_requests`, the number comes
+              // from the run-name.
+              name: "#7 Bug: thing is broken",
+              path: ".github/workflows/tend-mention.yaml",
+              display_title: "#7 Bug: thing is broken",
               run_started_at: "2026-05-10T17:02:00Z",
               html_url: "https://github.com/o/r/actions/runs/3",
               pull_requests: [],
             },
             {
+              name: "triage [12,13]",
+              path: ".github/workflows/tend-triage.yaml",
+              display_title: "triage [12,13]",
+              run_started_at: "2026-05-10T17:02:30Z",
+              html_url: "https://github.com/o/r/actions/runs/5",
+              pull_requests: [],
+            },
+            {
               name: "tend-nightly",
+              path: ".github/workflows/tend-nightly.yaml",
               // schedule runs have display_title === name; should drop it.
               display_title: "tend-nightly",
               run_started_at: "2026-05-10T17:03:00Z",
@@ -82,10 +99,18 @@ describe("fetchRepoRuns", () => {
       },
       {
         repo: "o/r",
-        workflow: "tend-triage",
+        workflow: "tend-mention",
         display_title: "Bug: thing is broken",
+        pr_number: 7,
         started_at: "2026-05-10T17:02:00Z",
         run_url: "https://github.com/o/r/actions/runs/3",
+      },
+      {
+        repo: "o/r",
+        workflow: "tend-triage",
+        display_title: "[12,13]",
+        started_at: "2026-05-10T17:02:30Z",
+        run_url: "https://github.com/o/r/actions/runs/5",
       },
       {
         repo: "o/r",
@@ -135,6 +160,7 @@ describe("refreshCurrentlyTending", () => {
           workflow_runs: [
             {
               name: "tend-review",
+              path: ".github/workflows/tend-review.yaml",
               run_started_at: "2026-05-10T10:00:00Z",
               html_url: "u1",
             },
@@ -147,6 +173,7 @@ describe("refreshCurrentlyTending", () => {
           workflow_runs: [
             {
               name: "tend-triage",
+              path: ".github/workflows/tend-triage.yaml",
               run_started_at: "2026-05-10T12:00:00Z",
               html_url: "u2",
             },
