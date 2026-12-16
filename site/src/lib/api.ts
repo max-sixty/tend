@@ -5,6 +5,50 @@ const WORKER_URL =
   (import.meta.env.PUBLIC_WORKER_URL as string | undefined) ??
   "https://api.tend-src.com";
 
+// Response shapes of the Worker routes (worker/src/index.ts). Fields are
+// optional where the components tolerate their absence.
+export interface RecentItem {
+  repo: string; // "owner/name"
+  title: string;
+  url: string;
+  at: string; // ISO
+}
+
+export interface ActivityBucket {
+  count?: number; // lifetime
+  count_this_week?: number;
+  recent?: RecentItem[]; // newest-first
+}
+
+// /activity
+export interface Activity {
+  prs?: ActivityBucket;
+  issues?: ActivityBucket;
+  reviews?: ActivityBucket;
+  comments?: ActivityBucket;
+}
+
+export interface TendingRun {
+  repo: string;
+  workflow: string;
+  display_title?: string;
+  pr_number?: number;
+  started_at: string;
+  run_url: string;
+}
+
+// /currently-tending
+export interface CurrentlyTending {
+  currently_tending?: TendingRun[];
+}
+
+// Drop the org — current consumers have distinct repo names, and the owner
+// just eats space.
+export function shortRepo(repo: string): string {
+  const i = repo.indexOf("/");
+  return i === -1 ? repo : repo.slice(i + 1);
+}
+
 // Fetch JSON from a Worker route. Returns null on any non-OK response or
 // network error so callers can degrade gracefully rather than throwing.
 export async function fetchJson<T>(path: string): Promise<T | null> {

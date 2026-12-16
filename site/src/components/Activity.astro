@@ -33,34 +33,17 @@ const MAX_ROWS = 12;
 </section>
 
 <script>
-  import { fetchJson, liveData } from "../lib/api";
+  import {
+    fetchJson,
+    liveData,
+    shortRepo,
+    type Activity,
+    type CurrentlyTending,
+    type RecentItem,
+  } from "../lib/api";
   import { elapsedTime, relativeTime } from "../lib/time";
 
   const MAX_ROWS = 12; // matches the placeholder count in the markup above
-
-  interface RecentItem {
-    repo: string;
-    title: string;
-    url: string;
-    at: string;
-  }
-  interface Bucket {
-    recent?: RecentItem[];
-  }
-  interface Activity {
-    prs?: Bucket;
-    issues?: Bucket;
-    reviews?: Bucket;
-    comments?: Bucket;
-  }
-  interface Run {
-    repo: string;
-    workflow: string;
-    display_title?: string;
-    pr_number?: number;
-    started_at: string;
-    run_url: string;
-  }
 
   type Kind = "pr" | "issue" | "review" | "comment" | "tending";
   const KIND_LABELS: Record<Kind, string> = {
@@ -70,13 +53,6 @@ const MAX_ROWS = 12;
     comment: "comment",
     tending: "tending",
   };
-
-  // Drop the org — current consumers have distinct repo names, and the
-  // owner just eats space.
-  function shortRepo(repo: string): string {
-    const i = repo.indexOf("/");
-    return i === -1 ? repo : repo.slice(i + 1);
-  }
 
   function updateTendingTimes(): void {
     const cells = document.querySelectorAll<HTMLTimeElement>(
@@ -90,7 +66,7 @@ const MAX_ROWS = 12;
   }
 
   liveData<Activity>("/activity", "recent-activity", async (data) => {
-    const tending = await fetchJson<{ currently_tending?: Run[] }>("/currently-tending");
+    const tending = await fetchJson<CurrentlyTending>("/currently-tending");
     const tendingRows: Array<RecentItem & { kind: Kind }> = (tending?.currently_tending ?? []).map(
       (r) => {
         const workflow = r.workflow.replace(/^tend-/, "");
