@@ -19,9 +19,8 @@ Decisions this encodes:
   it needs the exact pull-request-only state.
 - Any readable value other than ``never`` counts as bypassable, JSON ``null``
   included — an answer that isn't "never" is not a restriction.
-- A failed read is tried again before it counts as unread, so a single
-  GitHub blip never reaches the decision. A yolo read that still fails is
-  reported as a failed read rather than as a setting to fix.
+- A yolo read that fails is reported as a failed read rather than as a
+  setting to fix; a later run reads GitHub again.
 - In restricted mode, a rules listing that cannot be read, or that comes back
   as anything but an array of pages, falls through to the ``.protected`` floor
   too, so a GitHub outage doesn't take the gate down with it. Yolo fails
@@ -34,8 +33,6 @@ Inputs (env): ``GITHUB_REPOSITORY``, ``TEND_MERGE``, plus the bot's
 
 from __future__ import annotations
 
-import time
-from collections.abc import Callable
 from typing import Any
 from urllib.parse import quote
 
@@ -70,11 +67,13 @@ YOLO_BYPASS_ERROR = (
     "be pull_requests_only; GitHub reported {actual}. Run `tend check --fix`."
 )
 YOLO_UNREADABLE_ERROR = (
-    "Yolo merge mode could not read {what} for '{branch}' from GitHub after "
-    "{attempts} attempts, so the run is refused rather than trusting a setting "
-    "it could not confirm. This is a failed read, not a wrong setting; if it "
-    "persists, check that the bot's token can read the repository's rulesets."
+    "Yolo merge mode could not read {what} for '{branch}' from GitHub, so the "
+    "run is refused rather than trusting a setting it could not confirm. This "
+    "is a failed read, not a wrong setting; if it persists, check that the "
+    "bot's token can read {readable}."
 )
+RULESETS_READABLE = "the repository's rulesets"
+IDENTITY_READABLE = "its own account (`GET /user`)"
 YOLO_LIFECYCLE_ERROR = (
     "Yolo merge mode requires creation and deletion of '{branch}' to remain "
     "blocked; GitHub reported {actual}. Run `tend check --fix`."
@@ -85,27 +84,6 @@ CONTROL_PLANE_ERROR = (
     "CODEOWNER approval that this bot cannot bypass. Run `tend check --fix` "
     "after the control-plane CODEOWNERS block is merged."
 )
-#: Tries per GitHub read, with a linear backoff of ``READ_BACKOFF_SECONDS``.
-READ_ATTEMPTS = 3
-READ_BACKOFF_SECONDS = 1
-
-
-def _retrying(read: Callable[[], Any]) -> Any:
-    """``read()``, tried again on a failed GitHub read before raising it."""
-    for attempt in range(1, READ_ATTEMPTS + 1):
-        try:
-            return read()
-        except _common.GH_READ_FAILED:
-            if attempt == READ_ATTEMPTS:
-                raise
-            time.sleep(READ_BACKOFF_SECONDS * attempt)
-    raise AssertionError("unreachable")
-
-
-def _gh_json(*args: str) -> Any:
-    return _retrying(lambda: _common.gh_json(*args))
-
-
 # GitHub's CODEOWNERS search order, by the query alias each directory reads as.
 CODEOWNERS_DIRECTORIES = {"github": ".github", "root": "", "docs": "docs"}
 CODEOWNERS_QUERY = """
@@ -195,7 +173,7 @@ def codeowners_text(repo: str, branch: str) -> str | None:
     # A failed read is left to raise rather than read as a missing file: a
     # rate-limited query would otherwise send the maintainer to fix a rule
     # that is in place.
-    response = _gh_json("api", "graphql", *argv)
+    response = _common.gh_json("api", "graphql", *argv)
     try:
         repository = response["data"]["repository"]
         for alias in CODEOWNERS_DIRECTORIES:
@@ -229,7 +207,7 @@ def has_valid_control_plane_codeowners(repo: str, branch: str, bot_name: str) ->
     if block_lines is None:
         return False
 
-    response = _gh_json(
+    response = _common.gh_json(
         "api", f"repos/{repo}/codeowners/errors?ref={quote(branch, safe='')}"
     )
     if not isinstance(response, dict) or not isinstance(response.get("errors"), list):
@@ -254,12 +232,12 @@ def main() -> int:
     # The reads the gate cannot proceed without are left to raise. A red
     # gate is the safe direction, and gh's own explanation — "Bad credentials",
     # "Not Found" — is already on stderr from `_common.gh`.
-    default_branch = _gh_json("api", f"repos/{repo}")["default_branch"]
+    default_branch = _common.gh_json("api", f"repos/{repo}")["default_branch"]
 
-    def unreadable(what: str) -> int:
+    def unreadable(what: str, readable: str = RULESETS_READABLE) -> int:
         return _common.fail(
             YOLO_UNREADABLE_ERROR.format(
-                what=what, branch=default_branch, attempts=READ_ATTEMPTS
+                what=what, branch=default_branch, readable=readable
             )
         )
 
@@ -268,11 +246,7 @@ def main() -> int:
     # the gate on an outage, and "Report failure" keys on this step's outcome,
     # so the outage would go unrecorded as well.
     try:
-        rules = _retrying(
-            lambda: _common.gh_paginated(
-                f"repos/{repo}/rules/branches/{default_branch}"
-            )
-        )
+        rules = _common.gh_paginated(f"repos/{repo}/rules/branches/{default_branch}")
     except _common.GH_READ_FAILED:
         if merge == "yolo":
             return unreadable("the branch's rules")
@@ -286,22 +260,15 @@ def main() -> int:
     def fetch(ruleset_id: int) -> dict[str, Any] | None:
         if ruleset_id in details:
             return details[ruleset_id]
-
-        def read() -> dict[str, Any]:
-            ruleset = _common.gh_json("api", f"repos/{repo}/rulesets/{ruleset_id}")
-            if (
-                not isinstance(ruleset, dict)
-                or "current_user_can_bypass" not in ruleset
-            ):
-                raise _common.UnexpectedShape(
-                    f"ruleset {ruleset_id}: no bypass verdict"
-                )
-            return ruleset
-
         try:
-            details[ruleset_id] = _retrying(read)
+            ruleset = _common.gh_json("api", f"repos/{repo}/rulesets/{ruleset_id}")
         except _common.GH_READ_FAILED:
-            details[ruleset_id] = None
+            ruleset = None
+        details[ruleset_id] = (
+            ruleset
+            if isinstance(ruleset, dict) and "current_user_can_bypass" in ruleset
+            else None
+        )
         return details[ruleset_id]
 
     update_rulesets = [fetch(ruleset_id) for ruleset_id in update_ids]
@@ -309,9 +276,9 @@ def main() -> int:
 
     if merge == "yolo":
         try:
-            login, _ = _retrying(bot_identity.read)
+            login, _ = bot_identity.read()
         except _common.GH_READ_FAILED:
-            return unreadable("the bot's own identity")
+            return unreadable("the bot's own identity", IDENTITY_READABLE)
         if not has_valid_control_plane_codeowners(repo, default_branch, login):
             return _common.fail(CONTROL_PLANE_ERROR.format(branch=default_branch))
         if bypass is None:
@@ -372,7 +339,7 @@ def main() -> int:
 
     # The listing, or every update ruleset in it, could not be read: fall back
     # to requiring that the branch is protected at all.
-    branch = _gh_json("api", f"repos/{repo}/branches/{default_branch}")
+    branch = _common.gh_json("api", f"repos/{repo}/branches/{default_branch}")
     if branch.get("protected") is not True:
         return _common.fail(UNPROTECTED_ERROR.format(branch=default_branch))
     print(

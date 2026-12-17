@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import subprocess
 
 import pytest
@@ -24,7 +23,6 @@ def _generated_codeowners(existing: str | None = None, owner: str = "@octocat") 
 def preflight_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("GITHUB_REPOSITORY", REPO)
     monkeypatch.setenv("TEND_MERGE", "restricted")
-    monkeypatch.setattr(security_preflight.time, "sleep", lambda _seconds: None)
 
 
 def _repo(fake_gh: FakeGh, *, rules: object, protected: bool | None = None) -> None:
@@ -578,20 +576,6 @@ def test_surfaces_githubs_own_error_when_a_required_call_fails(
         security_preflight.main()
 
 
-def _flaky(failures: int, answer: object) -> object:
-    """A responder whose first *failures* calls fail as `gh` does on a blip."""
-    calls = 0
-
-    def respond(args: tuple[str, ...], _stdin: str | None) -> str:
-        nonlocal calls
-        calls += 1
-        if calls <= failures:
-            raise subprocess.CalledProcessError(1, ["gh", *args], "", "blip")
-        return json.dumps(answer)
-
-    return respond
-
-
 def _yolo_repo(fake_gh: FakeGh) -> None:
     """A yolo repository in the state its preflight accepts."""
     _codeowners(fake_gh)
@@ -619,38 +603,7 @@ def _yolo_repo(fake_gh: FakeGh) -> None:
 
 
 @pytest.mark.parametrize("failing", ["listing", "ruleset"])
-def test_yolo_retries_a_read_that_fails_once(
-    failing: str,
-    monkeypatch: pytest.MonkeyPatch,
-    fake_gh: FakeGh,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    """A single failed read is a blip, not drift: the gate reads it again."""
-    monkeypatch.setenv("TEND_MERGE", "yolo")
-    _yolo_repo(fake_gh)
-    if failing == "listing":
-        fake_gh.respond(
-            "api",
-            "--paginate",
-            "--slurp",
-            f"repos/{REPO}/rules/branches/main",
-            with_=_flaky(
-                1, [[*_lifecycle_rules(1), {"type": "pull_request", "ruleset_id": 2}]]
-            ),
-        )
-    else:
-        fake_gh.respond(
-            "api",
-            f"repos/{REPO}/rulesets/1",
-            with_=_flaky(1, {"current_user_can_bypass": "pull_requests_only"}),
-        )
-
-    assert security_preflight.main() == 0
-    assert "Security preflight passed" in capsys.readouterr().out
-
-
-@pytest.mark.parametrize("failing", ["listing", "ruleset"])
-def test_yolo_reports_a_persistent_failed_read_as_unreadable_not_drift(
+def test_yolo_reports_a_failed_read_as_unreadable_not_drift(
     failing: str,
     monkeypatch: pytest.MonkeyPatch,
     fake_gh: FakeGh,
@@ -681,5 +634,46 @@ def test_yolo_reports_an_unreadable_bot_identity_as_unreadable(
     fake_gh.respond("api", "user", with_={"message": "502"})
 
     assert security_preflight.main() == 1
-    assert "could not read the bot's own identity" in capsys.readouterr().out
-    assert len(fake_gh.called("api", "user")) == security_preflight.READ_ATTEMPTS
+    out = capsys.readouterr().out
+    assert "could not read the bot's own identity" in out
+    assert "its own account" in out
+    assert "rulesets" not in out
+
+
+def test_yolo_reports_an_unreadable_lifecycle_ruleset_as_unreadable(
+    monkeypatch: pytest.MonkeyPatch,
+    fake_gh: FakeGh,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setenv("TEND_MERGE", "yolo")
+    _yolo_repo(fake_gh)
+    _repo(
+        fake_gh,
+        rules=[
+            _update_rule(1),
+            {"type": "creation", "ruleset_id": 3},
+            {"type": "deletion", "ruleset_id": 3},
+            {"type": "pull_request", "ruleset_id": 2},
+        ],
+    )
+    fake_gh.respond("api", f"repos/{REPO}/rulesets/3", with_=1)
+
+    assert security_preflight.main() == 1
+    out = capsys.readouterr().out
+    assert "could not read a creation or deletion ruleset" in out
+    assert "tend check --fix" not in out
+
+
+def test_yolo_reports_an_unreadable_pull_request_ruleset_as_unreadable(
+    monkeypatch: pytest.MonkeyPatch,
+    fake_gh: FakeGh,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setenv("TEND_MERGE", "yolo")
+    _yolo_repo(fake_gh)
+    fake_gh.respond("api", f"repos/{REPO}/rulesets/2", with_=1)
+
+    assert security_preflight.main() == 1
+    out = capsys.readouterr().out
+    assert "could not read a pull-request ruleset" in out
+    assert "tend check --fix" not in out
