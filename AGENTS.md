@@ -597,6 +597,17 @@ This is tend's answer, and it stays here. The bundled skills carry no view on
 what compute is worth — a bot session in this repo reads this file, and a
 session in another repo reads that repo's.
 
+## State a later run reads
+
+Before a session writes a record for a later run to read, check whether GitHub
+already records that exact fact, keyed on something that doesn't change, with
+an author the reader can trust and an event that wakes it when it needs
+waking: the activity log for who pushed, the timeline for force pushes and
+draft toggles, a review's `commit_id` for what was reviewed, an issue or PR
+number rather than its title. Read it there. Write a record only for what the
+writer alone knows, on the object it is about, in the step that takes the
+action it describes.
+
 ## Issues Tend files
 
 Give each issue Tend files about a recurring event, such as a CI failure, an
