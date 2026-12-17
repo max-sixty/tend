@@ -57,8 +57,8 @@ jobs:
       # The review or comment travels as identifiers: `verify` re-reads it from the
       # API, so the words the bot weighs and acts on are the ones GitHub
       # holds, and a forged dispatch faces the same scrutiny as a relayed one.
-      # The PR title names the tend-mention run and nothing else: the
-      # notifications poll matches a live run to its subject by that name.
+      # The PR title only names the tend-mention run for people; ownership
+      # checks read the number in front of it.
       - name: Re-enter on an admitted ref
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

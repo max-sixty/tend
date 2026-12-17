@@ -45,7 +45,7 @@ interface Consumer {
 }
 
 interface WorkflowRun {
-  name?: string;
+  path?: string;
   display_title?: string;
   run_started_at?: string;
   html_url?: string;
@@ -63,8 +63,8 @@ interface CurrentlyTendingEntry {
   // `display_title` is just the workflow name (scheduled runs like
   // nightly/weekly add nothing extra there).
   display_title?: string;
-  // PR number when the trigger is a pull_request_* event. Issues events
-  // don't populate `pull_requests`, so triage rows carry display_title
+  // The issue or PR number a review or mention run names, or GitHub's
+  // `pull_requests` reports. Triage rows carry their batch as display_title
   // without a number.
   pr_number?: number;
   started_at: string;
@@ -124,7 +124,11 @@ const REPOS_TTL_SECONDS = 3600;
 // spares the rest. See refreshShared.
 const ACTIVITY_KV_KEY = "activity:v1";
 const FETCH_TIMEOUT_MS = 10_000;
-const WORKFLOW_PREFIX = "tend-";
+// A run's `name` is its `run-name` where the workflow sets one (review,
+// mention, triage), so the workflow file is what identifies a Tend run.
+const WORKFLOW_PATH = /^\.github\/workflows\/(tend-[^/]+)\.ya?ml$/;
+// Review and mention runs are named `#<number> <title>`.
+const SUBJECT_TITLE = /^#(\d+) (.*)$/s;
 // `actions/runs` sorts by created_at desc across ALL workflows in the
 // repo, then we filter to tend-* client-side. 30 (GitHub's default) is
 // cheap and avoids tend runs being pushed off by busier non-tend traffic.
@@ -506,39 +510,44 @@ async function fetchRepoRuns(
     return [];
   }
   const data = (await resp.json()) as RunsResponse;
-  return (data.workflow_runs ?? [])
-    .filter(
-      (
-        run,
-      ): run is WorkflowRun & {
-        name: string;
-        run_started_at: string;
-        html_url: string;
-      } =>
-        typeof run.name === "string" &&
-        run.name.startsWith(WORKFLOW_PREFIX) &&
-        typeof run.run_started_at === "string" &&
-        typeof run.html_url === "string",
-    )
-    .map((run) => {
-      const entry: CurrentlyTendingEntry = {
-        repo,
-        workflow: run.name,
-        started_at: run.run_started_at,
-        run_url: run.html_url,
-      };
-      // GitHub falls `display_title` back to the workflow name for events
-      // with no event-specific title (schedule, workflow_dispatch). Drop
-      // those — they'd render as "nightly · nightly".
-      if (typeof run.display_title === "string" && run.display_title !== run.name) {
-        entry.display_title = run.display_title;
+  const entries: CurrentlyTendingEntry[] = [];
+  for (const run of data.workflow_runs ?? []) {
+    const workflow = WORKFLOW_PATH.exec(run.path ?? "")?.[1];
+    if (
+      workflow === undefined ||
+      typeof run.run_started_at !== "string" ||
+      typeof run.html_url !== "string"
+    ) {
+      continue;
+    }
+    const entry: CurrentlyTendingEntry = {
+      repo,
+      workflow,
+      started_at: run.run_started_at,
+      run_url: run.html_url,
+    };
+    // GitHub falls `display_title` back to the workflow name for events
+    // with no event-specific title (schedule, workflow_dispatch). Drop
+    // those, and the word triage's run-name starts with (`triage [12]`):
+    // they'd render as "nightly · nightly" and "triage · triage [12]".
+    if (typeof run.display_title === "string" && run.display_title !== workflow) {
+      const title =
+        workflow === "tend-triage"
+          ? run.display_title.replace(/^triage /, "")
+          : run.display_title;
+      const subject = SUBJECT_TITLE.exec(title);
+      entry.display_title = subject ? subject[2] : title;
+      if (subject) {
+        entry.pr_number = Number(subject[1]);
       }
-      const prNumber = run.pull_requests?.[0]?.number;
-      if (typeof prNumber === "number") {
-        entry.pr_number = prNumber;
-      }
-      return entry;
-    });
+    }
+    const prNumber = run.pull_requests?.[0]?.number;
+    if (entry.pr_number === undefined && typeof prNumber === "number") {
+      entry.pr_number = prNumber;
+    }
+    entries.push(entry);
+  }
+  return entries;
 }
 
 // ---------------------------------------------------------------------------

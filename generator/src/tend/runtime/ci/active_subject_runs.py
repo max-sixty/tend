@@ -34,6 +34,10 @@ WORKFLOW_PREFIX = ".github/workflows/tend-"
 TRIAGE_WORKFLOW = ".github/workflows/tend-triage.yaml"
 SUBJECT_JOBS_WORKFLOWS = {".github/workflows/tend-land.yaml", TRIAGE_WORKFLOW}
 LAND_JOB_RE = re.compile(r"#(\d+)$")
+# Review and mention name each run for its subject's number, then its title
+# (`#12 Fix the parser`). The number is the key: a session can retitle its PR
+# while it runs, and two subjects can share a title.
+SUBJECT_RUN_RE = re.compile(r"^#(\d+) ")
 # Triage's matrix job, the only evidence that `select`'s output has expanded
 # and the only job that owns or releases an issue: a consumer's
 # `workflow_extra.jobs` can add other jobs to the run, numbered ones included.
@@ -76,18 +80,17 @@ def abandoned(run: dict[str, Any], *, now: datetime) -> bool:
 def subject_runs(
     runs: list[dict[str, Any]],
     *,
-    subject_title: str,
+    subject_number: int,
     own_run_id: int,
     now: datetime,
     job_subjects: dict[int, set[int]] | None = None,
-    subject_number: int = 0,
 ) -> list[dict[str, Any]]:
     """Reduce workflow runs to active dedicated candidates for a subject.
 
-    Matches on `display_title` because `workflow_run` does not expose the issue
-    number for comment and review events. A run in *job_subjects* (its active
-    jobs' subject numbers, for workflows whose jobs name their subject) matches
-    on *subject_number* instead.
+    A run in *job_subjects* (its active jobs' subject numbers, for workflows
+    whose jobs name their subject) matches on those. Any other run matches on
+    the number its run-name starts with, since `workflow_run` does not expose
+    the issue number for comment and review events.
     """
     job_subjects = job_subjects or {}
     candidates: dict[int, dict[str, Any]] = {}
@@ -101,8 +104,10 @@ def subject_runs(
         if run_id in job_subjects:
             if subject_number not in job_subjects[run_id]:
                 continue
-        elif run.get("display_title") != subject_title:
-            continue
+        else:
+            match = SUBJECT_RUN_RE.match(str(run.get("display_title") or ""))
+            if match is None or int(match.group(1)) != subject_number:
+                continue
         if path != TRIAGE_WORKFLOW and abandoned(run, now=now):
             continue
         candidates.setdefault(
@@ -199,11 +204,10 @@ def main(subject_url: str) -> int:
     _common.dump(
         subject_runs(
             runs,
-            subject_title=subject["title"],
+            subject_number=int(subject["number"]),
             own_run_id=int(os.environ.get("GITHUB_RUN_ID") or 0),
             now=datetime.now(UTC),
             job_subjects=fetch_job_subjects(repo, runs),
-            subject_number=int(subject.get("number") or 0),
         )
     )
     return 0

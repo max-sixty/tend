@@ -37,10 +37,11 @@ ${{ github.event_name == 'issue_comment'
             }}{%- endset -%}
 <<header>>
 name: tend-mention
-# A relayed review's run would otherwise be named for its event type. Named
-# for the PR, like every other run, the notifications poll can see it holds
-# that PR.
-run-name: ${{ github.event.client_payload.title || github.event.issue.title }}
+# Named for the issue or PR's number first, as review runs are: the
+# notifications poll and the sweeps find the run that holds a subject by that
+# number, which a retitle doesn't change. A relayed review's run would
+# otherwise be named for its event type.
+run-name: "#${{ github.event.client_payload.pr || github.event.issue.number }} ${{ github.event.client_payload.title || github.event.issue.title }}"
 on:
   issues:
     types: [edited]

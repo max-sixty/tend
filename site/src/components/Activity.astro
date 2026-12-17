@@ -70,11 +70,10 @@ const MAX_ROWS = 12;
     const tendingRows: Array<RecentItem & { kind: Kind }> = (tending?.currently_tending ?? []).map(
       (r) => {
         const workflow = r.workflow.replace(/^tend-/, "");
-        // Show what the bot is working on, not just the job kind. PR-triggered
-        // runs (review/mention on a PR) get "review · #N PR title"; issue-
-        // triggered runs (triage, mention on an issue) get "triage · issue
-        // title". Scheduled runs (nightly/weekly) have no target — fall back
-        // to the job kind alone.
+        // Show what the bot is working on, not just the job kind. Review and
+        // mention runs get "review · #N title", for an issue or a PR; triage
+        // gets its batch, "triage · [12,13]". Scheduled runs (nightly/weekly)
+        // have no target — fall back to the job kind alone.
         const detail = r.pr_number != null && r.display_title
           ? `${workflow} · #${r.pr_number} ${r.display_title}`
           : r.display_title
