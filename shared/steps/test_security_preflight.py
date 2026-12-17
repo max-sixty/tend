@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import subprocess
 
 import pytest
@@ -23,6 +24,7 @@ def _generated_codeowners(existing: str | None = None, owner: str = "@octocat") 
 def preflight_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("GITHUB_REPOSITORY", REPO)
     monkeypatch.setenv("TEND_MERGE", "restricted")
+    monkeypatch.setattr(security_preflight.time, "sleep", lambda _seconds: None)
 
 
 def _repo(fake_gh: FakeGh, *, rules: object, protected: bool | None = None) -> None:
@@ -574,3 +576,110 @@ def test_surfaces_githubs_own_error_when_a_required_call_fails(
 
     with pytest.raises(subprocess.CalledProcessError):
         security_preflight.main()
+
+
+def _flaky(failures: int, answer: object) -> object:
+    """A responder whose first *failures* calls fail as `gh` does on a blip."""
+    calls = 0
+
+    def respond(args: tuple[str, ...], _stdin: str | None) -> str:
+        nonlocal calls
+        calls += 1
+        if calls <= failures:
+            raise subprocess.CalledProcessError(1, ["gh", *args], "", "blip")
+        return json.dumps(answer)
+
+    return respond
+
+
+def _yolo_repo(fake_gh: FakeGh) -> None:
+    """A yolo repository in the state its preflight accepts."""
+    _codeowners(fake_gh)
+    _repo(
+        fake_gh,
+        rules=[*_lifecycle_rules(1), {"type": "pull_request", "ruleset_id": 2}],
+    )
+    _bypass(fake_gh, 1, "pull_requests_only")
+    fake_gh.respond(
+        "api",
+        f"repos/{REPO}/rulesets/2",
+        with_={
+            "current_user_can_bypass": "never",
+            "rules": [
+                {
+                    "type": "pull_request",
+                    "parameters": {
+                        "require_code_owner_review": True,
+                        "dismiss_stale_reviews_on_push": True,
+                    },
+                }
+            ],
+        },
+    )
+
+
+@pytest.mark.parametrize("failing", ["listing", "ruleset"])
+def test_yolo_retries_a_read_that_fails_once(
+    failing: str,
+    monkeypatch: pytest.MonkeyPatch,
+    fake_gh: FakeGh,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A single failed read is a blip, not drift: the gate reads it again."""
+    monkeypatch.setenv("TEND_MERGE", "yolo")
+    _yolo_repo(fake_gh)
+    if failing == "listing":
+        fake_gh.respond(
+            "api",
+            "--paginate",
+            "--slurp",
+            f"repos/{REPO}/rules/branches/main",
+            with_=_flaky(
+                1, [[*_lifecycle_rules(1), {"type": "pull_request", "ruleset_id": 2}]]
+            ),
+        )
+    else:
+        fake_gh.respond(
+            "api",
+            f"repos/{REPO}/rulesets/1",
+            with_=_flaky(1, {"current_user_can_bypass": "pull_requests_only"}),
+        )
+
+    assert security_preflight.main() == 0
+    assert "Security preflight passed" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("failing", ["listing", "ruleset"])
+def test_yolo_reports_a_persistent_failed_read_as_unreadable_not_drift(
+    failing: str,
+    monkeypatch: pytest.MonkeyPatch,
+    fake_gh: FakeGh,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Still fails closed, but says GitHub couldn't be read rather than sending
+    the maintainer to `tend check --fix` for a setting that is in place."""
+    monkeypatch.setenv("TEND_MERGE", "yolo")
+    _yolo_repo(fake_gh)
+    if failing == "listing":
+        _repo(fake_gh, rules=1)
+    else:
+        fake_gh.respond("api", f"repos/{REPO}/rulesets/1", with_=1)
+
+    assert security_preflight.main() == 1
+    out = capsys.readouterr().out
+    assert "could not read" in out
+    assert "tend check --fix" not in out
+
+
+def test_yolo_reports_an_unreadable_bot_identity_as_unreadable(
+    monkeypatch: pytest.MonkeyPatch,
+    fake_gh: FakeGh,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setenv("TEND_MERGE", "yolo")
+    _yolo_repo(fake_gh)
+    fake_gh.respond("api", "user", with_={"message": "502"})
+
+    assert security_preflight.main() == 1
+    assert "could not read the bot's own identity" in capsys.readouterr().out
+    assert len(fake_gh.called("api", "user")) == security_preflight.READ_ATTEMPTS
