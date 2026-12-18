@@ -41,17 +41,18 @@ repos:
           - 'unexpected key "queue" for "concurrency" section'
         types: [file]
         files: ^generator/tests/_regtest_outputs/test_generate\..*\.out$
-  # Step bodies in standalone scripts (shared/steps/, claude/, codex/, proxy/,
-  # generator/src/tend/templates/, .config/codex-cloud/) are invisible to
-  # actionlint's built-in shellcheck, so run shellcheck directly at warning
-  # severity. The inline `run:` bodies that remain in claude/ and codex/ are
+  # Standalone shell scripts are invisible to actionlint's built-in
+  # shellcheck, so run shellcheck directly at warning severity. The hook's
+  # default `types: [shell]` selects by extension or shebang, so a new script
+  # is linted wherever it lands; eval cases hold captured evidence, not code.
+  # The inline `run:` bodies in claude/ and codex/ action.yaml files are
   # covered by test_inline_run_bodies_pass_shellcheck.
   - repo: https://github.com/shellcheck-py/shellcheck-py
     rev: a6564f5d57444e123433a5c9af733e3975c77229  # frozen: v0.11.0.1-1
     hooks:
       - id: shellcheck
         args: ["-S", "warning"]
-        files: ^((shared/steps|claude|codex)/.*\.sh|generator/src/tend/templates/.*\.sh|proxy/.*\.sh|plugins/.*\.sh|\.config/codex-cloud/environment\.sh)$
+        exclude: ^evals/cases/
   - repo: local
     hooks:
       # The Claude Code slash-command preprocessor treats a backticked token
