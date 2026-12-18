@@ -43,8 +43,9 @@ repos:
         files: ^generator/tests/_regtest_outputs/test_generate\..*\.out$
   # Standalone shell scripts are invisible to actionlint's built-in
   # shellcheck, so run shellcheck directly at warning severity. The hook's
-  # default `types: [shell]` selects by extension or shebang, so a new script
-  # is linted wherever it lands; eval cases hold captured evidence, not code.
+  # default `types: [shell]` selects by extension, or by shebang for a file
+  # committed executable, so a new script is linted wherever it lands; eval
+  # cases hold captured evidence, not code.
   # The inline `run:` bodies in claude/ and codex/ action.yaml files are
   # covered by test_inline_run_bodies_pass_shellcheck.
   - repo: https://github.com/shellcheck-py/shellcheck-py
