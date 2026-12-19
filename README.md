@@ -144,8 +144,8 @@ credential proxy limits new issues and PRs. They differ in how the agent runs:
   `codex exec` inside the same boundary. GitHub calls use Tend's
   exact-host proxy. API-key model calls use OpenAI's narrow Responses API
   proxy; subscription sessions receive only an expiring access token.
-  An AGENTS.md staged into `$CODEX_HOME` teaches Codex to resolve
-  `/tend-ci-runner:NAME` references to the bundled skill markdown.
+  Tend's skills are installed as Codex plugins, and Codex references
+  them as `$<skill-name>` mentions rather than slash commands.
 
 Edit the config or the generator — not the workflow files. They're regenerated
 on every `tend@latest init`.
