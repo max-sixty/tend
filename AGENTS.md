@@ -61,9 +61,11 @@ Four pieces:
      systemd unit; completion is the process exit code plus result event.
      Inputs in `claude/action.yaml`.
    - `max-sixty/tend/codex@X.Y.Z` (Codex) — installs `@openai/codex` and
-     shells out to `codex exec`. Skills are staged on disk and an
-     `AGENTS.md` in `$CODEX_HOME` teaches Codex to resolve
-     `/tend-ci-runner:NAME` slash commands. Inputs in `codex/action.yaml`.
+     shells out to `codex exec`. Tend's plugins are installed with
+     `codex plugin add`, and an `AGENTS.md` in `$CODEX_HOME` (the shared
+     system prompt plus `codex/agents-tail.md`) tells Codex to invoke their
+     skills through `$<skill-name>` mentions and read each in full. Inputs in
+     `codex/action.yaml`.
      Shares the cross-harness workspace, sandbox lifecycle, preflight, and
      runtime modules under `tend.runtime.shared`.
 
