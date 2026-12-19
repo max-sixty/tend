@@ -62,9 +62,9 @@ Four pieces:
      Inputs in `claude/action.yaml`.
    - `max-sixty/tend/codex@X.Y.Z` (Codex) — installs `@openai/codex` and
      shells out to `codex exec`. Tend's plugins are installed with
-     `codex plugin add`, and an `AGENTS.md` in `$CODEX_HOME` (the shared
-     system prompt plus `codex/agents-tail.md`) tells Codex to invoke their
-     skills through `$<skill-name>` mentions and read each in full. Inputs in
+     `codex plugin add`, and `tend runtime codex stage-agents` writes the
+     session's `AGENTS.md` in `$CODEX_HOME`. Codex references skills as
+     `$<skill-name>`, not `/tend-ci-runner:NAME`. Inputs in
      `codex/action.yaml`.
      Shares the cross-harness workspace, sandbox lifecycle, preflight, and
      runtime modules under `tend.runtime.shared`.

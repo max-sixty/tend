@@ -347,8 +347,9 @@ Installs `@openai/codex` and invokes `codex exec` in the shared sandbox boundary
 GitHub access goes through Tend's exact-host proxy. Under API auth, the OpenAI
 key is read from stdin by OpenAI's narrow Responses API proxy and is never
 placed in the agent's environment. Under subscription auth, the sandbox gets
-an expiring access-only `auth.json`, never the rotating refresh token. A bundled
-`AGENTS.md` teaches Codex to resolve tend's slash commands to skill markdown.
+an expiring access-only `auth.json`, never the rotating refresh token. Tend's
+skills are installed as Codex plugins and referenced as `$<skill-name>`
+mentions rather than slash commands.
 
 Codex's own nested sandbox is disabled. One transient systemd unit per run is
 the single filesystem, network, seccomp, and process-lifetime boundary for both
