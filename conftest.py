@@ -77,7 +77,6 @@ def installed_runtime(tmp_path: Path) -> tuple[Path, Path]:
     Isolated children cannot import from the checkout or pytest's module cache.
     """
     import hashlib
-    import os
     import subprocess
     import sys
 
