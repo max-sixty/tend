@@ -18,6 +18,7 @@ from tend.config import (
     CLAUDE_TOKEN_SECRET,
     CODEX_AUTH_SECRET,
     CODEX_REFRESH_AUTH_SECRET,
+    CODEX_REFRESH_ENVIRONMENT,
     CODEX_REFRESH_PAT_SECRET,
     MEMORY_GIST_SECRET,
     OPENAI_KEY_SECRET,
@@ -55,6 +56,48 @@ def _minimal_config(tmp_path: Path, extra: str = "") -> Path:
 
 def _standard(cfg: Config, name: str) -> GeneratedWorkflow:
     return _render_standard(cfg, name, cfg.workflows.get(name, WorkflowConfig()))
+
+
+def _every_workflow(
+    tmp_path: Path,
+    harness: str = "codex",
+    *,
+    repo_owner: str = "",
+    extra: str = "",
+    workflows: str = "",
+    with_install_test: bool = False,
+) -> list[GeneratedWorkflow]:
+    """Every workflow the generator emits for *harness*: the corpus for the
+    invariants that must hold on all of them.
+
+    Each workflow generated only under a config precondition is switched on: a
+    watched workflow adds ci-failures, yolo with the review's CI wait off adds
+    land, and the Codex harness adds its credential refresher. The result must
+    match the fork-guard lists exactly, so a workflow behind a new precondition
+    fails here until it is added to the config below and to one of those lists.
+    *extra* is top-level config; *workflows* is more entries under `workflows:`.
+    """
+    cfg = Config.load(
+        _minimal_config(
+            tmp_path,
+            f"harness: {harness}\nmerge: yolo\n{extra}"
+            "workflows:\n"
+            "  review:\n"
+            "    await_ci: false\n"
+            "  ci-failures:\n"
+            "    watched_workflows: [ci]\n"
+            f"{workflows}",
+        )
+    )
+    cfg.repo_owner = repo_owner
+    generated = generate_all(cfg, with_install_test=with_install_test)
+    expected = set(_GUARDED_WORKFLOWS + _UNGUARDED_WORKFLOWS)
+    if harness != "codex":
+        expected.discard("tend-codex-auth-refresh.yaml")
+    if with_install_test:
+        expected.add("tend-install-test.yaml")
+    assert sorted(wf.filename for wf in generated) == sorted(expected)
+    return generated
 
 
 @pytest.mark.parametrize("ref", ["main", "0.2", "0.2.9.1", "v0.2.9", "1.².3", ""])
@@ -170,14 +213,7 @@ def test_restricted_mode_leaves_an_unmanaged_codeowners_file_byte_stable() -> No
 def test_generated_runtime_calls_have_a_pinned_bootstrap(
     tmp_path: Path, harness: str
 ) -> None:
-    cfg = Config.load(
-        _minimal_config(
-            tmp_path,
-            f"harness: {harness}\nworkflows:\n  review:\n    await_ci: false\n"
-            "  ci-failures:\n    watched_workflows: [ci]\n",
-        )
-    )
-    for workflow in generate_all(cfg, with_install_test=True):
+    for workflow in _every_workflow(tmp_path, harness, with_install_test=True):
         for job in yaml.safe_load(workflow.content)["jobs"].values():
             steps = job.get("steps", [])
             for index, step in enumerate(steps):
@@ -327,23 +363,13 @@ def test_generated_workflows_survive_the_whitespace_hooks(
     ones under `blank=True`, and a leading one even without it. Its last line is
     whitespace-only, which reaches the end-of-file hook rather than this one.
     """
-    extra += (
-        f"harness: {harness}\n"
-        "workflows:\n"
-        "  ci-failures:\n"
-        '    watched_workflows: ["ci"]\n'
-        "  nightly:\n"
-        '    prompt: "\\n\\nsweep the repo\\n\\nthen stop\\n\\n   \\n"\n'
+    workflows = _every_workflow(
+        tmp_path,
+        harness,
+        extra=extra,
+        workflows='  nightly:\n    prompt: "\\n\\nsweep the repo\\n\\nthen stop\\n\\n   \\n"\n',
+        with_install_test=True,
     )
-    cfg = Config.load(_minimal_config(tmp_path, extra))
-    workflows = generate_all(cfg, with_install_test=True)
-    # ci-failures and install-test are both opt-in, and neither renders without the
-    # config above; assert they are present so the coverage can't silently lapse.
-    assert {wf.filename for wf in workflows} >= {
-        "tend-ci-failures.yaml",
-        "tend-install-test.yaml",
-        "tend-nightly.yaml",
-    }
     for wf in workflows:
         assert wf.content.endswith("\n"), f"{wf.filename}: no trailing newline"
         assert not wf.content.endswith("\n\n"), f"{wf.filename}: trailing blank line"
@@ -628,7 +654,8 @@ def test_claude_workflows_emit_both_auth_inputs(tmp_path: Path) -> None:
         )
 
 
-def test_operational_secrets_imply_environment(tmp_path: Path) -> None:
+@pytest.mark.parametrize("harness", ["claude", "codex"])
+def test_operational_secrets_imply_environment(tmp_path: Path, harness: str) -> None:
     """A job names the environment exactly when it reads an operational secret.
 
     The environment's deployment branch policy is what keeps a pushed workflow
@@ -639,9 +666,10 @@ def test_operational_secrets_imply_environment(tmp_path: Path) -> None:
     whole point. `secrets.GITHUB_TOKEN` is workflow-scoped, not stored, so it
     doesn't count. install-test is included: it runs on `pull_request`, whose
     merge ref the policy refuses, so it may neither read a secret nor name
-    the environment. ci-failures is enabled here so the corpus is every workflow:
-    without `watched_workflows` the generator skips it, and a skipped
-    workflow is one this invariant silently stops covering."""
+    the environment. The Codex refresher's `refresh` job reads its credentials
+    from the separate refresh environment instead. The corpus is every
+    workflow (`_every_workflow`): a workflow the generator skips under this
+    config is one this invariant silently stops covering."""
 
     def _strings(x: object) -> list[str]:
         if isinstance(x, str):
@@ -652,22 +680,7 @@ def test_operational_secrets_imply_environment(tmp_path: Path) -> None:
             return [s for v in x for s in _strings(v)]
         return []
 
-    cfg = Config.load(
-        _minimal_config(
-            tmp_path, 'workflows:\n  ci-failures:\n    watched_workflows: ["ci"]\n'
-        )
-    )
-    generated = generate_all(cfg, with_install_test=True)
-    # Assert the corpus is *every* workflow, not that one name is present:
-    # the next generator with a config precondition would otherwise drop out
-    # of this invariant as silently as ci-failures would.
-    assert {wf.filename for wf in generated} == {
-        f"tend-{name}.yaml" for name in STANDARD_WORKFLOWS
-    } | {
-        "tend-mention-relay.yaml",
-        "tend-install-test.yaml",
-        "tend-ci-failures.yaml",
-    }
+    generated = _every_workflow(tmp_path, harness, with_install_test=True)
     for wf in generated:
         data = yaml.safe_load(wf.content)
         for job_name, job in data["jobs"].items():
@@ -681,13 +694,19 @@ def test_operational_secrets_imply_environment(tmp_path: Path) -> None:
             # deployment record per run, which GitHub posts as a "<bot>
             # deployed to tend" line on every PR the run belongs to. Nothing
             # else would fail, so this is where it gets caught.
+            environment = (
+                CODEX_REFRESH_ENVIRONMENT
+                if (wf.filename, job_name)
+                == ("tend-codex-auth-refresh.yaml", "refresh")
+                else "tend"
+            )
             names_environment = job.get("environment") == {
-                "name": "tend",
+                "name": environment,
                 "deployment": False,
             }
             assert names_environment == reads_secret, f"{wf.filename}:{job_name} " + (
                 "reads an operational secret without naming the environment "
-                "as `{name: tend, deployment: false}`"
+                f"as `{{name: {environment}, deployment: false}}`"
                 if reads_secret
                 else "names the environment but holds no secret"
             )
@@ -1705,24 +1724,6 @@ _UNGUARDED_WORKFLOWS = [
     "tend-mention.yaml",
     "tend-mention-relay.yaml",
 ]
-# Config under which the generator emits every workflow it has: Codex adds its
-# credential refresher, a watched workflow adds ci-failures, and yolo with the
-# review's CI wait off adds land.
-_EVERY_WORKFLOW = (
-    "harness: codex\n"
-    "merge: yolo\n"
-    "workflows:\n"
-    "  review:\n"
-    "    await_ci: false\n"
-    "  ci-failures:\n"
-    "    watched_workflows: [ci]\n"
-)
-
-
-def _every_workflow(tmp_path: Path, repo_owner: str) -> dict[str, dict]:
-    cfg = Config.load(_minimal_config(tmp_path, _EVERY_WORKFLOW))
-    cfg.repo_owner = repo_owner
-    return {wf.filename: yaml.safe_load(wf.content) for wf in generate_all(cfg)}
 
 
 def test_fork_guard_present_when_repo_owner_set(tmp_path: Path) -> None:
@@ -1731,9 +1732,12 @@ def test_fork_guard_present_when_repo_owner_set(tmp_path: Path) -> None:
     `cli.init` injects `repo_owner` from the local git remote; here we set it
     on the loaded Config to mirror that injection in a unit-test context.
     """
-    workflows = _every_workflow(tmp_path, "test-owner")
-    # A workflow in neither list is one nobody decided about.
-    assert sorted(workflows) == sorted(_GUARDED_WORKFLOWS + _UNGUARDED_WORKFLOWS)
+    # `_every_workflow` fails on a workflow in neither list: one nobody
+    # decided about.
+    workflows = {
+        wf.filename: yaml.safe_load(wf.content)
+        for wf in _every_workflow(tmp_path, repo_owner="test-owner")
+    }
     unguarded = [
         filename
         for filename in _GUARDED_WORKFLOWS
@@ -1765,7 +1769,9 @@ def test_fork_guard_omitted_when_repo_owner_empty(tmp_path: Path) -> None:
     """When auto-detection fails (non-github remote, no remote, etc.), no
     guard is rendered and workflows behave as they did pre-change."""
     # repo_owner is "" by default — Config.load does not auto-detect.
-    workflows = _every_workflow(tmp_path, "")
+    workflows = {
+        wf.filename: yaml.safe_load(wf.content) for wf in _every_workflow(tmp_path)
+    }
     for filename, data in workflows.items():
         for job_name, job in data["jobs"].items():
             assert "github.repository_owner" not in job.get("if", ""), (
@@ -1873,13 +1879,13 @@ def test_tend_enabled_variable_guards_every_agent_job(tmp_path: Path) -> None:
     before a runner starts, itself or through a job it `needs`, as do the
     relay that only feeds one and the CI failure reporter, so a paused tend
     files nothing; the other workflows that run no agent carry none."""
-    cfg = Config.load(_minimal_config(tmp_path, _EVERY_WORKFLOW))
-    cfg.repo_owner = "test-owner"
     no_agent = {
         "tend-codex-auth-refresh.yaml",
         "tend-install-test.yaml",
     }
-    for wf in generate_all(cfg, with_install_test=True):
+    for wf in _every_workflow(
+        tmp_path, repo_owner="test-owner", with_install_test=True
+    ):
         jobs = yaml.safe_load(wf.content)["jobs"]
         for job_name, job in jobs.items():
             needs = job.get("needs", [])
