@@ -46,7 +46,7 @@ repos:
   # default `types: [shell]` selects by extension, or by shebang for a file
   # committed executable, so a new script is linted wherever it lands; eval
   # cases hold captured evidence, not code.
-  # The inline `run:` bodies in claude/ and codex/ action.yaml files are
+  # The inline `run:` bodies in every composite action's action.yaml are
   # covered by test_inline_run_bodies_pass_shellcheck.
   - repo: https://github.com/shellcheck-py/shellcheck-py
     rev: a6564f5d57444e123433a5c9af733e3975c77229  # frozen: v0.11.0.1-1

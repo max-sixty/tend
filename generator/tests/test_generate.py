@@ -1682,13 +1682,14 @@ def test_mention_invokes_its_workflow_skill(tmp_path: Path, harness: str) -> Non
 # ---------------------------------------------------------------------------
 
 
-# Filenames whose only triggers are `schedule`, `workflow_dispatch`,
-# `workflow_run`, or `issues` — events that can fire from a fork's own Actions
-# once Actions is enabled there. Without the guard, the `tend` action step fails
+# Workflows whose triggers can fire from a fork's own Actions once Actions is
+# enabled there (`schedule`, `workflow_dispatch`, `workflow_run`, `issues`,
+# `status`, `check_suite`). Without the guard, the `tend` action step fails
 # noisily because the bot/Claude secrets are empty in the fork's secret store.
 _GUARDED_WORKFLOWS = [
     "tend-codex-auth-refresh.yaml",
     "tend-ci-failures.yaml",
+    "tend-land.yaml",
     "tend-nightly.yaml",
     "tend-weekly.yaml",
     "tend-review-runs.yaml",
@@ -1704,24 +1705,44 @@ _UNGUARDED_WORKFLOWS = [
     "tend-mention.yaml",
     "tend-mention-relay.yaml",
 ]
+# Config under which the generator emits every workflow it has: Codex adds its
+# credential refresher, a watched workflow adds ci-failures, and yolo with the
+# review's CI wait off adds land.
+_EVERY_WORKFLOW = (
+    "harness: codex\n"
+    "merge: yolo\n"
+    "workflows:\n"
+    "  review:\n"
+    "    await_ci: false\n"
+    "  ci-failures:\n"
+    "    watched_workflows: [ci]\n"
+)
 
 
-@pytest.mark.parametrize("filename", _GUARDED_WORKFLOWS)
-def test_fork_guard_present_when_repo_owner_set(tmp_path: Path, filename: str) -> None:
+def _every_workflow(tmp_path: Path, repo_owner: str) -> dict[str, dict]:
+    cfg = Config.load(_minimal_config(tmp_path, _EVERY_WORKFLOW))
+    cfg.repo_owner = repo_owner
+    return {wf.filename: yaml.safe_load(wf.content) for wf in generate_all(cfg)}
+
+
+def test_fork_guard_present_when_repo_owner_set(tmp_path: Path) -> None:
     """Each fork-exposed workflow must skip on owner mismatch.
 
     `cli.init` injects `repo_owner` from the local git remote; here we set it
     on the loaded Config to mirror that injection in a unit-test context.
     """
-    name = filename.removeprefix("tend-").removesuffix(".yaml")
-    cfg = Config.load(_minimal_config(tmp_path, _extra_for(name)))
-    cfg.repo_owner = "test-owner"
-    workflows = {wf.filename: wf for wf in generate_all(cfg)}
-    data = yaml.safe_load(workflows[filename].content)
-    job_ifs = [j.get("if", "") for j in data["jobs"].values()]
-    assert any("github.repository_owner == 'test-owner'" in cond for cond in job_ifs), (
-        f"{filename} job must include the fork guard (job ifs: {job_ifs})"
-    )
+    workflows = _every_workflow(tmp_path, "test-owner")
+    # A workflow in neither list is one nobody decided about.
+    assert sorted(workflows) == sorted(_GUARDED_WORKFLOWS + _UNGUARDED_WORKFLOWS)
+    unguarded = [
+        filename
+        for filename in _GUARDED_WORKFLOWS
+        if not any(
+            "github.repository_owner == 'test-owner'" in job.get("if", "")
+            for job in workflows[filename]["jobs"].values()
+        )
+    ]
+    assert not unguarded, f"no job carries the fork guard in: {unguarded}"
 
 
 @pytest.mark.parametrize("filename", _UNGUARDED_WORKFLOWS)
@@ -1743,21 +1764,16 @@ def test_fork_guard_absent_for_unguarded(tmp_path: Path, filename: str) -> None:
 def test_fork_guard_omitted_when_repo_owner_empty(tmp_path: Path) -> None:
     """When auto-detection fails (non-github remote, no remote, etc.), no
     guard is rendered and workflows behave as they did pre-change."""
-    cfg = Config.load(
-        _minimal_config(tmp_path, _extra_for("ci-failures") + "harness: codex\n")
-    )
-    # cfg.repo_owner is "" by default — Config.load does not auto-detect.
-    workflows = {wf.filename: wf for wf in generate_all(cfg)}
-    for filename in _GUARDED_WORKFLOWS:
-        data = yaml.safe_load(workflows[filename].content)
+    # repo_owner is "" by default — Config.load does not auto-detect.
+    workflows = _every_workflow(tmp_path, "")
+    for filename, data in workflows.items():
         for job_name, job in data["jobs"].items():
             assert "github.repository_owner" not in job.get("if", ""), (
                 f"{filename} job '{job_name}' must not contain the guard "
                 "when repo_owner is unset"
             )
     # ci-failures' conclusion check must survive even without the guard.
-    report = yaml.safe_load(workflows["tend-ci-failures.yaml"].content)
-    condition = report["jobs"]["report"]["if"]
+    condition = workflows["tend-ci-failures.yaml"]["jobs"]["report"]["if"]
     assert condition.startswith(f"{TEND_ENABLED_CONDITION} && ")
     assert "github.event.workflow_run.conclusion == 'failure'" in condition
 
@@ -1857,9 +1873,7 @@ def test_tend_enabled_variable_guards_every_agent_job(tmp_path: Path) -> None:
     before a runner starts, itself or through a job it `needs`, as do the
     relay that only feeds one and the CI failure reporter, so a paused tend
     files nothing; the other workflows that run no agent carry none."""
-    cfg = Config.load(
-        _minimal_config(tmp_path, _extra_for("ci-failures") + "harness: codex\n")
-    )
+    cfg = Config.load(_minimal_config(tmp_path, _EVERY_WORKFLOW))
     cfg.repo_owner = "test-owner"
     no_agent = {
         "tend-codex-auth-refresh.yaml",
@@ -2109,6 +2123,8 @@ def _extra_for(name: str) -> str:
         return "harness: codex\n"
     if name == "ci-failures":
         return 'workflows:\n  ci-failures:\n    watched_workflows: ["ci"]\n'
+    if name == "land":
+        return "merge: yolo\nworkflows:\n  review:\n    await_ci: false\n"
     return ""
 
 
