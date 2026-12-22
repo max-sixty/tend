@@ -38,3 +38,5 @@ you when to read them; read those in full too.
   and each `wait` on the cell. Give each `3600000`. A short value at any
   one layer returns control early whatever the inner call asked for; each
   returns as soon as the command exits.
+- Ending your turn ends the session and kills any command or subagent still
+  running, so don't end it while the deliverable needs one.

@@ -90,9 +90,8 @@ out guidance a tool's own help or error already gives, and prose that works
 around a defect a change to code or a default would remove; that change is the
 fix.
 
-State what the session must achieve rather than how a harness gets it there:
-"don't end your turn while anything the deliverable needs is still running",
-not which tool calls run in the background or what kills them at exit.
+State what the session must achieve rather than how a harness gets it there,
+such as which tool calls run in the background or what kills them at exit.
 Harnesses change those mechanics between releases, and a session reads its own
 tools' descriptions. Name a mechanism only where a session would act wrongly
 without it and its tools don't say.
