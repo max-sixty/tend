@@ -1465,53 +1465,10 @@ def test_install_test_drift_check_sees_every_direction(
         assert expected in output
 
 
-def test_install_test_fetches_non_main_default_branch(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    fake_gh,
-) -> None:
-    remote = tmp_path / "upstream"
-    remote.mkdir()
-    git = ("git", "-c", "user.email=tend@example.com", "-c", "user.name=tend")
-    subprocess.run([*git, "init", "-q", "-b", "trunk"], cwd=remote, check=True)
-    (remote / "README").write_text("upstream\n")
-    subprocess.run([*git, "add", "."], cwd=remote, check=True)
-    subprocess.run([*git, "commit", "-qm", "initial"], cwd=remote, check=True)
-    checkout = tmp_path / "checkout"
-    checkout.mkdir()
-    subprocess.run([*git, "init", "-q", "-b", "topic"], cwd=checkout, check=True)
-    subprocess.run(
-        [*git, "remote", "add", "origin", str(remote)], cwd=checkout, check=True
-    )
-    monkeypatch.chdir(checkout)
-    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/repo")
-    fake_gh.respond("api", "repos/owner/repo", with_={"default_branch": "trunk"})
-
-    verify_generation.prepare_default_branch()
-
-    assert (
-        subprocess.check_output(
-            ["git", "symbolic-ref", "refs/remotes/origin/HEAD"],
-            text=True,
-        ).strip()
-        == "refs/remotes/origin/trunk"
-    )
-    assert (
-        subprocess.check_output(
-            ["git", "show", "origin/HEAD:README"],
-            text=True,
-        )
-        == "upstream\n"
-    )
-
-
 def test_install_test_regenerates_with_the_installed_python(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     calls = []
-    monkeypatch.setattr(
-        verify_generation, "prepare_default_branch", lambda: calls.append("prepare")
-    )
 
     def run(command, **kwargs):
         assert kwargs == {"check": True}
@@ -1526,7 +1483,6 @@ def test_install_test_regenerates_with_the_installed_python(
     monkeypatch.setattr(verify_generation, "check_drift", drift)
     assert verify_generation.main() == 1
     assert calls == [
-        "prepare",
         [
             verify_generation.sys.executable,
             "-I",
