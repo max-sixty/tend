@@ -92,6 +92,7 @@ def test_review_runs_prepare_creates_the_monthly_tracker(
 ) -> None:
     state = tmp_path / "state.json"
     monkeypatch.setenv("REVIEW_RUNS_STATE", str(state))
+    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/repo")
     calls: list[tuple[tuple[str, ...], str | None]] = []
 
     def json_call(*args: str) -> object:
@@ -117,6 +118,12 @@ def test_review_runs_prepare_creates_the_monthly_tracker(
     create = next(args for args, _ in calls if args[:2] == ("issue", "create"))
     assert "review-runs-tracking: 2026-09" in create
     assert review_runs.BODY in create
+    # `gh issue create --label` refuses a label the repo lacks, so the first
+    # tracker on a fresh install needs the label created ahead of it.
+    commands = [args[:2] for args, _ in calls]
+    label_create = commands.index(("label", "create"))
+    assert calls[label_create][0][2] == "review-runs-tracking"
+    assert label_create < commands.index(("issue", "create"))
 
 
 def test_review_runs_append_updates_the_latest_evidence_comment(
@@ -215,6 +222,7 @@ def test_review_reviewers_prepare_creates_and_indexes_a_secret_gist(
 ) -> None:
     state = tmp_path / "state.json"
     monkeypatch.setenv("REVIEW_REVIEWERS_STATE", str(state))
+    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/repo")
     previous = {
         "id": "previous",
         "description": "review-reviewers evidence: owner/target 2026-08",
@@ -278,6 +286,10 @@ def test_review_reviewers_prepare_creates_and_indexes_a_secret_gist(
         if call[0][:2] == ("api", "repos/owner/repo/issues/9/comments")
     )
     assert "https://gist.github.com/current" in json.loads(announce_input or "")["body"]
+    commands = [args[:2] for args, _ in run_calls]
+    label_create = commands.index(("label", "create"))
+    assert run_calls[label_create][0][2] == "review-reviewers-tracking"
+    assert label_create < commands.index(("issue", "create"))
 
 
 def test_review_reviewers_append_refetches_before_patching(

@@ -15,9 +15,11 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from tend.runtime.shared import _common, bot_identity
+from tend.runtime.shared import _common, _issue, bot_identity
 
 LABEL = "review-runs-tracking"
+LABEL_DESCRIPTION = "Monthly tracker for tend-review-runs evidence"
+LABEL_COLOR = "ededed"
 BODY = """Monthly tracking issue for observations and diagnoses. Each run appends findings as a comment. Future runs read these to build cumulative evidence.
 
 **Do not close manually** — a new issue is created each month, and prior months are closed automatically.
@@ -91,6 +93,7 @@ def prepare(*, now: datetime | None = None) -> int:
     if current:
         number = current[0]
     else:
+        _issue.ensure_label(LABEL, LABEL_DESCRIPTION, LABEL_COLOR)
         url = _common.gh(
             "issue",
             "create",
