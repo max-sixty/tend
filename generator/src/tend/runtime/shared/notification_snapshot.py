@@ -10,8 +10,11 @@ another bot, or notifications off — stays this poll's, as before.
 Both the pre-boot check and the session's snapshot filter through
 :func:`owned`, so they can't disagree about which threads a run owns. Each
 distinct repository costs one contents read per poll. A 404 means that
-repository doesn't use Tend. Any other failure, including an unreadable bot
-login, leaves the repository's threads unread for the next poll.
+repository doesn't use Tend. A read counts as successful only when the body
+parses to a mapping with a string ``bot_name``; anything else — a failed
+request, an HTML error page or error object served with a 200, a body that
+doesn't parse — and an unreadable bot login leave the repository's threads
+unread for the next poll.
 """
 
 from __future__ import annotations
@@ -21,7 +24,6 @@ import sys
 from typing import Any
 
 from ruamel.yaml import YAML
-from ruamel.yaml.error import YAMLError
 
 from tend.runtime.shared import _common, bot_identity
 
@@ -54,17 +56,23 @@ def _notifications_enabled(workflows: object) -> bool:
 def classify(config_text: str, bot: str) -> str:
     """Whether a repository's Tend config makes its threads a sibling's.
 
-    A config that doesn't parse or names no bot can't run a poll there, so
-    its threads stay ours.
+    A body that doesn't parse to a mapping with a string ``bot_name`` isn't a
+    Tend config this poll can judge — a blip served with a 200, or a config
+    that is broken — so it is :data:`UNREADABLE`, and the threads wait for a
+    later poll rather than being taken.
     """
     try:
         config = YAML(typ="safe").load(config_text)
-    except YAMLError:
-        return OURS
+    # Beyond YAMLError, the safe loader raises ValueError, KeyError and
+    # RecursionError on hostile input, and nothing bounds that list.
+    except Exception:  # noqa: BLE001
+        return UNREADABLE
     if not isinstance(config, dict):
-        return OURS
+        return UNREADABLE
     bot_name = config.get("bot_name")
-    if not isinstance(bot_name, str) or bot_name.lower() != bot.lower():
+    if not isinstance(bot_name, str):
+        return UNREADABLE
+    if bot_name.lower() != bot.lower():
         return OURS
     return SIBLING if _notifications_enabled(config.get("workflows")) else OURS
 
@@ -82,6 +90,8 @@ def ownership(other: str, bot: str) -> str:
     except subprocess.CalledProcessError as error:
         if "HTTP 404" in (error.stderr or ""):
             return OURS
+        return UNREADABLE
+    except UnicodeDecodeError:
         return UNREADABLE
     return classify(text, bot)
 

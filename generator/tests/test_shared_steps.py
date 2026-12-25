@@ -233,9 +233,13 @@ def test_notifications_check_counts_a_complete_cutoff_snapshot_without_acknowled
     assert "notifications/threads/" not in calls
 
 
-def _config(env: dict[str, str], repo: str, text: str) -> None:
+def _config(env: dict[str, str], repo: str, text: str | bytes) -> None:
     """Give *repo* a `.config/tend.yaml` on its default branch."""
-    (Path(env["CONFIGS_DIR"]) / f"{repo.replace('/', '__')}.yaml").write_text(text)
+    path = Path(env["CONFIGS_DIR"]) / f"{repo.replace('/', '__')}.yaml"
+    if isinstance(text, bytes):
+        path.write_bytes(text)
+    else:
+        path.write_text(text)
 
 
 @pytest.mark.parametrize(
@@ -301,6 +305,53 @@ def test_notifications_check_leaves_threads_unread_when_a_config_read_fails(
     assert result.returncode == 0, result.stderr
     assert _output(notifications_env, "count") == "1"
     assert "could not read other/repo's Tend config" in result.stderr
+    assert (
+        "notifications/threads/" not in Path(notifications_env["GH_CALLS"]).read_text()
+    )
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        # Blips served with a 200: neither is a Tend config naming a bot.
+        b"<!DOCTYPE html><html><body>Unicorn! Server Error</body></html>\n",
+        b'{"message": "Server Error", "status": "500"}\n',
+        b"workflows:\n  notifications: true\n",
+        b"- bot_name: test-bot\n",
+        b"bot_name: [test-bot]\n",
+        # Bodies whose parse raises something other than a YAMLError.
+        b"bot_name: test-bot\n\xff\xfe\n",
+        b"bot_name: test-bot\nx: 2026-02-30\n",
+        b"bot_name: test-bot\nx: !!bool maybe\n",
+        b"bot_name: test-bot\nx: " + b"[" * 5000 + b"]" * 5000 + b"\n",
+    ],
+)
+def test_notifications_poll_leaves_threads_unread_when_a_config_is_unusable(
+    notifications_env: dict[str, str], body: bytes
+) -> None:
+    _config(notifications_env, "other/repo", body)
+    _write_json(
+        notifications_env,
+        "NOTIFICATIONS_JSON",
+        [
+            _notif("11", "issues", 7, NOTIF_SETTLED),
+            _notif("22", "pulls", 8, NOTIF_SETTLED, repo="other/repo"),
+        ],
+    )
+
+    result = _run_check(notifications_env)
+
+    assert result.returncode == 0, result.stderr
+    assert _output(notifications_env, "count") == "1"
+    assert _output(notifications_env, "conflict_count") == "0"
+    assert "could not read other/repo's Tend config" in result.stderr
+
+    stdout, stderr = io.StringIO(), io.StringIO()
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        monkeypatch.setattr(os, "environ", notifications_env.copy())
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            assert notification_snapshot.snapshot(NOTIF_CUTOFF) == 0
+    assert [n["id"] for n in json.loads(stdout.getvalue())] == ["11"]
     assert (
         "notifications/threads/" not in Path(notifications_env["GH_CALLS"]).read_text()
     )
