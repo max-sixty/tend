@@ -72,6 +72,6 @@ Do not:
 - Post "makes sense" or "good point" agreement comments
 - Echo a user's findings back to them ("Good find!", "That's the smoking gun!")
 
-A comment that responds to concerns you raised in a review is directed at you — briefly acknowledge resolution or explain why concerns remain. When your reply concedes the last finding that held your `COMMENT` on the current head, the verdict is now due and no push will bring a review to issue it: issue it per **Submit** in `/tend-ci-runner:review`.
+A comment that responds to concerns you raised in a review is directed at you — briefly acknowledge resolution or explain why concerns remain. When your reply concedes the last finding that held your `COMMENT` on the current head, the verdict is now due and no push will bring a review to issue it: run `tend runtime review-preflight start <number>` to pin the head, then issue it per **Submit** in `/tend-ci-runner:review`, passing `--verdict` to each `review-preflight post` call as its `already_reviewed` bullet describes.
 
 If a maintainer has already addressed the point, exit silently unless you can add something they missed.

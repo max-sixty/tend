@@ -159,9 +159,20 @@ def start_review(pr: str) -> None:
 @preflight.command("post")
 @click.argument("pr", type=ID)
 @click.option("--edit-review", type=ID)
+@click.option(
+    "--verdict",
+    is_flag=True,
+    help="Issue the verdict over a full bot COMMENT standing at the head.",
+)
 @click.argument("command", nargs=-1, type=click.UNPROCESSED)
-def post_review(pr: str, edit_review: str | None, command: tuple[str, ...]) -> None:
-    _run(lambda: review_preflight.post(pr, edit_review=edit_review, command=command))
+def post_review(
+    pr: str, edit_review: str | None, verdict: bool, command: tuple[str, ...]
+) -> None:
+    _run(
+        lambda: review_preflight.post(
+            pr, edit_review=edit_review, verdict=verdict, command=command
+        )
+    )
 
 
 @click.command("poll-pr-checks")
