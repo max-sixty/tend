@@ -55,6 +55,15 @@ def notifications_check_command() -> None:
     _common.run(notifications_check.main)
 
 
+@runtime.command("notifications-snapshot")
+@click.argument("cutoff")
+def notifications_snapshot_command(cutoff: str) -> None:
+    """Print the unread threads before CUTOFF this repository's poll owns."""
+    from tend.runtime.shared import notification_snapshot
+
+    _common.run(lambda: notification_snapshot.snapshot(cutoff))
+
+
 @runtime.command("ci-failure-report")
 def ci_failure_report_command() -> None:
     """Apply a finished run's verdict to its CI failure report."""

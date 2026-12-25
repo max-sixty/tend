@@ -16,7 +16,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
-from tend.runtime.shared import notifications_check
+from tend.runtime.shared import notification_snapshot, notifications_check
 
 from tests import GH_PREAMBLE, fake_bin, tool_path
 
@@ -94,6 +94,17 @@ case "$1:$2" in
     [ -z "${FAIL_PRS:-}" ] || exit 1
     emit "$(jq -c '{data: {search: {nodes: [.[] | .comments = {nodes: .comments}]}}}' "$PULLS_JSON")"
     ;;
+  api:repos/*/contents/.config/tend.yaml)
+    # Another repository's Tend config, read raw: a file under CONFIGS_DIR
+    # named for the repository, a 404 for none, or a 502 on FAIL_CONFIG.
+    repo=${2#repos/}; repo=${repo%%/contents/*}
+    if [ -n "${FAIL_CONFIG:-}" ]; then
+      echo "gh: Bad Gateway (HTTP 502)" >&2; exit 1
+    fi
+    config="$CONFIGS_DIR/${repo//\//__}.yaml"
+    if [ -f "$config" ]; then cat "$config"; exit 0; fi
+    echo "gh: Not Found (HTTP 404)" >&2; exit 1
+    ;;
   *) exit 1 ;;
 esac
 """
@@ -144,6 +155,8 @@ def notifications_env(tmp_path: Path) -> dict[str, str]:
     jobs.write_text("{}")
     subscription_writes = tmp_path / "subscription-writes"
     subscription_writes.write_text("")
+    configs = tmp_path / "configs"
+    configs.mkdir()
 
     return {
         "PATH": tool_path(bindir),
@@ -156,6 +169,7 @@ def notifications_env(tmp_path: Path) -> dict[str, str]:
         "JOBS_JSON": str(jobs),
         "NOTIF_CUTOFF": NOTIF_CUTOFF,
         "SUBSCRIPTION_WRITES": str(subscription_writes),
+        "CONFIGS_DIR": str(configs),
     }
 
 
@@ -217,6 +231,107 @@ def test_notifications_check_counts_a_complete_cutoff_snapshot_without_acknowled
     assert f"notifications?before={NOTIF_CUTOFF}" in calls
     assert "--paginate" in calls
     assert "notifications/threads/" not in calls
+
+
+def _config(env: dict[str, str], repo: str, text: str) -> None:
+    """Give *repo* a `.config/tend.yaml` on its default branch."""
+    (Path(env["CONFIGS_DIR"]) / f"{repo.replace('/', '__')}.yaml").write_text(text)
+
+
+@pytest.mark.parametrize(
+    ("config", "counted"),
+    [
+        # No Tend there: a mention from that repo is still ours to answer.
+        (None, True),
+        # Tend under another bot, as on a repo whose own poll reads another inbox.
+        ("bot_name: other-bot\n", True),
+        # This bot, but no poll there would ever read the thread.
+        ("bot_name: test-bot\nworkflows:\n  notifications: false\n", True),
+        (
+            "bot_name: test-bot\nworkflows:\n  notifications:\n    enabled: false\n",
+            True,
+        ),
+        # This bot with notifications on: that repo's own poll owns the thread.
+        ("bot_name: test-bot\n", False),
+        (
+            "bot_name: Test-Bot\nworkflows:\n  notifications:\n    cron: '0 * * * *'\n",
+            False,
+        ),
+    ],
+)
+def test_notifications_check_leaves_a_sibling_repos_threads_to_its_own_poll(
+    notifications_env: dict[str, str], config: str | None, counted: bool
+) -> None:
+    if config is not None:
+        _config(notifications_env, "other/repo", config)
+    _write_json(
+        notifications_env,
+        "NOTIFICATIONS_JSON",
+        [
+            _notif("22", "pulls", 8, NOTIF_SETTLED, repo="other/repo"),
+            _notif("23", "issues", 9, NOTIF_SETTLED, repo="other/repo"),
+        ],
+    )
+
+    result = _run_check(notifications_env)
+
+    assert result.returncode == 0, result.stderr
+    assert _output(notifications_env, "count") == ("2" if counted else "0")
+    calls = Path(notifications_env["GH_CALLS"]).read_text()
+    # One contents read per distinct repository, and nothing marked read.
+    assert calls.count("repos/other/repo/contents/.config/tend.yaml") == 1
+    assert "notifications/threads/" not in calls
+
+
+def test_notifications_check_leaves_threads_unread_when_a_config_read_fails(
+    notifications_env: dict[str, str],
+) -> None:
+    notifications_env["FAIL_CONFIG"] = "1"
+    _write_json(
+        notifications_env,
+        "NOTIFICATIONS_JSON",
+        [
+            _notif("11", "issues", 7, NOTIF_SETTLED),
+            _notif("22", "pulls", 8, NOTIF_SETTLED, repo="other/repo"),
+        ],
+    )
+
+    result = _run_check(notifications_env)
+
+    assert result.returncode == 0, result.stderr
+    assert _output(notifications_env, "count") == "1"
+    assert "could not read other/repo's Tend config" in result.stderr
+    assert (
+        "notifications/threads/" not in Path(notifications_env["GH_CALLS"]).read_text()
+    )
+
+
+def test_notifications_snapshot_returns_only_the_threads_this_poll_owns(
+    notifications_env: dict[str, str],
+) -> None:
+    _config(notifications_env, "sibling/repo", "bot_name: test-bot\n")
+    _config(notifications_env, "foreign/repo", "bot_name: other-bot\n")
+    _write_json(
+        notifications_env,
+        "NOTIFICATIONS_JSON",
+        [
+            _notif("33", "issues", 3, "2026-01-02T11:40:00Z", repo="foreign/repo"),
+            _notif("22", "issues", 2, "2026-01-02T11:30:00Z", repo="sibling/repo"),
+            _notif("44", "issues", 4, "2026-01-02T11:35:00Z", repo="plain/repo"),
+            _notif("11", "issues", 1, "2026-01-02T11:20:00Z"),
+        ],
+    )
+
+    stdout, stderr = io.StringIO(), io.StringIO()
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        monkeypatch.setattr(os, "environ", notifications_env.copy())
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            assert notification_snapshot.snapshot(NOTIF_CUTOFF) == 0
+
+    ids = [n["id"] for n in json.loads(stdout.getvalue())]
+    assert ids == ["11", "44", "33"], stderr.getvalue()
+    calls = Path(notifications_env["GH_CALLS"]).read_text()
+    assert f"notifications?before={NOTIF_CUTOFF}" in calls
 
 
 def _run(run_id: int, workflow: str, title: str, status: str = "in_progress") -> dict:
