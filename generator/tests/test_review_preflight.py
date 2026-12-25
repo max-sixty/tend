@@ -621,23 +621,6 @@ def test_dedup_uses_the_retargeted_head(pr: Fixture) -> None:
 
 
 @pytest.mark.parametrize(
-    ("body", "state", "expected"),
-    [
-        ("A finding that held the verdict.", "COMMENTED", "post:"),
-        ("", "APPROVED", "skip:"),
-        (DRAFT_REVIEW_MARKER, "COMMENTED", "skip:"),
-    ],
-)
-def test_verdict_replaces_only_a_full_comment(
-    pr: Fixture, body: str, state: str, expected: str
-) -> None:
-    pr.reviews(_review(pr.reviewed, body, state))
-
-    assert pr.output().startswith("skip:")
-    assert pr.output("--verdict").startswith(expected)
-
-
-@pytest.mark.parametrize(
     ("action", "body", "expected"),
     [
         ("ready_for_review", DRAFT_REVIEW_MARKER, "post:"),

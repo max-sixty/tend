@@ -207,11 +207,7 @@ def start(pr: str) -> int:
 
 
 def post(
-    pr: str,
-    *,
-    edit_review: str | None = None,
-    verdict: bool = False,
-    command: tuple[str, ...] = (),
+    pr: str, *, edit_review: str | None = None, command: tuple[str, ...] = ()
 ) -> int:
     # With a wrapped command, stdout belongs to that command, so a caller can
     # pipe its output (a review POST's JSON) without parsing our status line.
@@ -294,16 +290,6 @@ def post(
             "" if editable else f"cannot edit requested orphan review {edit_review}"
         )
     elif at_head is None or _ready_replaces(at_head):
-        already = ""
-    elif (
-        verdict
-        and isinstance(at_head, dict)
-        and at_head.get("state") == "COMMENTED"
-        and at_head.get("draft_mode") is not True
-    ):
-        # A full COMMENT that withheld the verdict, now settled in discussion:
-        # the verdict replaces it. Once that verdict is an APPROVE, a second
-        # session issuing it concurrently finds the approval and stops here.
         already = ""
     else:
         already = f"already carries a {at_head['state']} review {at_head['id']}"
