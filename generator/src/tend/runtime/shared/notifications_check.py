@@ -9,7 +9,12 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from tend.runtime.ci import active_subject_runs
-from tend.runtime.shared import _common, bot_identity, subject_activity
+from tend.runtime.shared import (
+    _common,
+    bot_identity,
+    notification_snapshot,
+    subject_activity,
+)
 
 GRAPHQL_QUERY = """
 query($q: String!) {
@@ -109,7 +114,8 @@ def _settled(repo: str, bot: str | None, notifications: list[Any]) -> int:
     """Mark closed subjects with nothing after the bot's last word read.
 
     Returns how many notifications remain work. A subject this can't read, an
-    open one, another repository's, and a thread whose mark fails all count.
+    open one, another repository's this poll owns, and a thread whose mark
+    fails all count.
     """
     if bot is None:
         return len(notifications)
@@ -226,8 +232,8 @@ def main(*, now: datetime | None = None) -> int:
     except subprocess.CalledProcessError:
         print("::warning::could not enable repository watching; retrying next cycle")
 
-    notifications = _notifications(cutoff)
     bot = _bot()
+    notifications = notification_snapshot.owned(repo, bot, _notifications(cutoff))
     unowned = _unowned(repo, notifications, now) if notifications else []
     if owned := len(notifications) - len(unowned):
         print(f"{owned} notification(s) held by a running Tend workflow")

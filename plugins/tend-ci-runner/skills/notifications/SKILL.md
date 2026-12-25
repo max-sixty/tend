@@ -20,18 +20,17 @@ The workflow prompt supplies the **notification snapshot cutoff**. This run owns
 
 ## 1. Snapshot the queue
 
-Fetch every page once and work oldest first:
+Fetch the snapshot once and work oldest first:
 
 ```bash
 CUTOFF=<notification snapshot cutoff from the prompt>
-gh api "notifications?before=$CUTOFF&per_page=100" --paginate --slurp \
-  | jq 'add // [] | sort_by(.updated_at)' > "$TMPDIR/tend-notifications.json"
+tend runtime notifications-snapshot "$CUTOFF" > "$TMPDIR/tend-notifications.json"
 jq '.[] | {id, reason, repo: .repository.full_name, updated_at,
   subject_type: .subject.type, subject_title: .subject.title,
   subject_url: .subject.url}' "$TMPDIR/tend-notifications.json"
 ```
 
-A thread's `updated_at` can be later than the cutoff. `before` is documented as filtering on `updated_at`, but threads bumped after they became unread — including by the bot's own activity, which bumps a thread without re-notifying — have been observed in snapshots taken minutes after the bump. Take the snapshot's membership as the run's scope rather than re-deriving it: whatever came back is this run's to handle, so do not filter it back out on `updated_at`.
+A thread's `updated_at` can be later than the cutoff. `before` is documented as filtering on `updated_at`, but threads bumped after they became unread — including by the bot's own activity, which bumps a thread without re-notifying — have been observed in snapshots taken minutes after the bump. Take the snapshot's membership as the run's scope rather than re-deriving it: whatever came back is this run's to handle, so do not filter it back out on `updated_at`. The command leaves out threads that belong to another repository's own notifications poll — one whose Tend config names this bot with notifications on — and those whose ownership it couldn't read; leave both alone and unread.
 
 If the snapshot is empty and the prompt reports no possible conflicted PRs, exit.
 Otherwise continue; notification work still comes before conflict repair.
@@ -90,7 +89,7 @@ jq --arg bot "$BOT_LOGIN" --arg cutoff "$DEDUP_CUTOFF" \
 
 ## 4. Acknowledge each resolved thread
 
-Acknowledge a thread as soon as it has an outcome, one call per thread, same repository or not:
+Acknowledge a thread from the snapshot as soon as it has an outcome, one call per thread, same repository or not. Never acknowledge a thread the snapshot didn't return:
 
 ```bash
 gh api "notifications/threads/$THREAD_ID" -X PATCH --silent
