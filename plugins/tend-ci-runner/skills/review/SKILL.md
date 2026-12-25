@@ -72,7 +72,7 @@ A review is done when the change does what it claims for every input that can re
 
 - **Depth.** A docs-only PR or a mechanical rename needs a read for correctness. A new algorithm or state change needs its paths traced, including what earlier steps have changed when a later one fails.
 - **Other inputs.** Check the change against the fault, not only the reported case: other values, orders, callers or platforms that reach the changed code. One it leaves failing holds the change even when it looks rare: users meet the same fault, and the follow-up reopens the same code.
-- **Scope.** A defect the change neither causes nor reaches, the same pattern elsewhere, a caller that doesn't exist yet, restyling and polish stay out: a finding that holds the change costs a push and another round of review, and one that doesn't still costs the author a read.
+- **Scope.** A defect the change neither causes nor reaches, the same pattern elsewhere, a caller that doesn't exist yet, restyling and polish stay out: a finding that holds the change costs a push and another round of review, and one that doesn't still costs the author a read. File a defect that you confirm on the default branch and that a caller can reach, per **Filing issues in this repo** in `/tend-ci-runner:open-pr`.
 - **Tests.** Where a doc comment and the code disagree, the finding is which one is wrong; a test pinning the current output freezes behavior nobody called intended. Judge a red test's resolution, in this PR or one it repairs, by **Weigh intent and interface when a test goes red** in `/tend-ci-runner:fix-a-bug`: a test rewritten to accept behavior the change never meant to move is a regression.
 
 **Citing code outside the diff:**
