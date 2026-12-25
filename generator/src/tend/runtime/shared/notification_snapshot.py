@@ -122,6 +122,8 @@ def snapshot(cutoff: str) -> int:
     except _common.GH_READ_FAILED:
         bot = None
     kept = owned(repo, bot, notifications)
-    kept.sort(key=lambda n: str(n.get("updated_at") or "") if isinstance(n, dict) else "")
+    kept.sort(
+        key=lambda n: str(n.get("updated_at") or "") if isinstance(n, dict) else ""
+    )
     _common.dump(kept)
     return 0
