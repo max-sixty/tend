@@ -46,10 +46,6 @@ FAKE_GH_NOTIFICATIONS = (
 case "$1:$2" in
   api:--paginate)
     case "$4" in
-      repos/*/actions/runs/*/jobs*)
-        run_id=${4#*/actions/runs/}; run_id=${run_id%%/*}
-        emit "$(jq -c --arg id "$run_id" '{jobs: (.[$id] // [])}' "$JOBS_JSON")"
-        exit 0 ;;
       repos/*/actions/runs\?*)
         [ -z "${FAIL_RUNS:-}" ] || exit 1
         status=${4#*status=}; status=${status%%&*}
@@ -80,6 +76,23 @@ case "$1:$2" in
     emit '{"login":"test-bot","id":4242}'
     ;;
   api:graphql)
+    if [ "${3:-}" = "--input" ]; then
+      body=$(cat)
+      emit "$(printf '%s' "$body" | jq -c --slurpfile jobs "$JOBS_JSON" '
+        {data: {nodes: [
+          .variables.ids[] | ltrimstr("WFR_") as $id | {
+            id: .,
+            checkSuite: {
+              checkRuns: {
+                pageInfo: {hasNextPage: false, endCursor: null},
+                nodes: ($jobs[0][$id] // [])
+              }
+            }
+          }
+        ]}}
+      ')"
+      exit 0
+    fi
     case "$*" in
       # subject_activity's read: every subject is an open issue with no activity.
       *issueOrPullRequest*)
@@ -223,6 +236,7 @@ def _run(run_id: int, workflow: str, title: str, status: str = "in_progress") ->
     """One workflow run as the Actions runs listing returns it."""
     return {
         "id": run_id,
+        "node_id": f"WFR_{run_id}",
         "path": f".github/workflows/{workflow}.yaml",
         "display_title": title,
         "status": status,

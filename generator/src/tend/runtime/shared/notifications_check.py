@@ -62,7 +62,7 @@ def _unowned(repo: str, notifications: list[Any], now: datetime) -> list[Any]:
         return notifications
     try:
         runs = active_subject_runs.fetch_active_runs(repo)
-        job_subjects = active_subject_runs.fetch_job_subjects(repo, runs)
+        job_subjects = active_subject_runs.fetch_job_subjects(runs)
     except (*_common.GH_READ_FAILED, KeyError, TypeError, ValueError):
         print("::warning::active run listing failed; counting every notification")
         return notifications

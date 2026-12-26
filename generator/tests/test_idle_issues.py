@@ -30,7 +30,22 @@ case "$*" in
     file="$RUNS_DIR/$status.json"
     [ -f "$file" ] && emit "$(cat "$file")" || emit '{"workflow_runs": []}'
     ;;
-  *"/actions/runs/"*"/jobs"*) emit '{"jobs": []}' ;;
+  "api graphql --input -")
+    body=$(cat)
+    emit "$(printf '%s' "$body" | jq -c '
+      {data: {nodes: [
+        .variables.ids[] | {
+          id: .,
+          checkSuite: {
+            checkRuns: {
+              pageInfo: {hasNextPage: false, endCursor: null},
+              nodes: []
+            }
+          }
+        }
+      ]}}
+    ')"
+    ;;
   *" graphql "*) emit "$(cat "$ISSUE_PAGES")" ;;
   "api user") emit '{"login": "widget-agent", "id": 1}' ;;
   *) exit 1 ;;
@@ -145,6 +160,7 @@ def test_lists_causes_and_the_issues_the_bot_last_wrote_on_that_nothing_will_act
                 "workflow_runs": [
                     {
                         "id": 70,
+                        "node_id": "WFR_70",
                         "path": ".github/workflows/tend-triage.yaml",
                         "status": "queued",
                         "display_title": "triage [4,10]",

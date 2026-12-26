@@ -138,7 +138,7 @@ def main() -> int:
         for issue in page["data"]["repository"]["issues"]["nodes"]
     ]
     runs = active_subject_runs.fetch_active_runs(repo)
-    job_subjects = active_subject_runs.fetch_job_subjects(repo, runs)
+    job_subjects = active_subject_runs.fetch_job_subjects(runs)
     own_run_id = int(os.environ.get("GITHUB_RUN_ID") or 0)
     now = datetime.now(UTC)
     active = {
