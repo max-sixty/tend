@@ -19,6 +19,8 @@ Decisions this encodes:
   it needs the exact pull-request-only state.
 - Any readable value other than ``never`` counts as bypassable, JSON ``null``
   included — an answer that isn't "never" is not a restriction.
+- A yolo read that fails is reported as a failed read rather than as a
+  setting to fix; a later run reads GitHub again.
 - In restricted mode, a rules listing that cannot be read, or that comes back
   as anything but an array of pages, falls through to the ``.protected`` floor
   too, so a GitHub outage doesn't take the gate down with it. Yolo fails
@@ -64,6 +66,14 @@ YOLO_BYPASS_ERROR = (
     "Yolo merge mode requires the bot's effective update bypass on '{branch}' to "
     "be pull_requests_only; GitHub reported {actual}. Run `tend check --fix`."
 )
+YOLO_UNREADABLE_ERROR = (
+    "Yolo merge mode could not read {what} for '{branch}' from GitHub, so the "
+    "run is refused rather than trusting a setting it could not confirm. This "
+    "is a failed read, not a wrong setting; if it persists, check that the "
+    "bot's token can read {readable}."
+)
+RULESETS_READABLE = "the repository's rulesets"
+IDENTITY_READABLE = "its own account (`GET /user`)"
 YOLO_LIFECYCLE_ERROR = (
     "Yolo merge mode requires creation and deletion of '{branch}' to remain "
     "blocked; GitHub reported {actual}. Run `tend check --fix`."
@@ -224,6 +234,13 @@ def main() -> int:
     # "Not Found" — is already on stderr from `_common.gh`.
     default_branch = _common.gh_json("api", f"repos/{repo}")["default_branch"]
 
+    def unreadable(what: str, readable: str = RULESETS_READABLE) -> int:
+        return _common.fail(
+            YOLO_UNREADABLE_ERROR.format(
+                what=what, branch=default_branch, readable=readable
+            )
+        )
+
     # A GitHub blip can answer this with an HTML page under a 200, so the parse
     # fails rather than the call: catching only the non-zero exit would abort
     # the gate on an outage, and "Report failure" keys on this step's outcome,
@@ -232,9 +249,7 @@ def main() -> int:
         rules = _common.gh_paginated(f"repos/{repo}/rules/branches/{default_branch}")
     except _common.GH_READ_FAILED:
         if merge == "yolo":
-            return _common.fail(
-                YOLO_BYPASS_ERROR.format(branch=default_branch, actual="unknown")
-            )
+            return unreadable("the branch's rules")
         rules = None
     update_ids = ruleset_ids(rules or [], "update")
     if rules is not None and not update_ids:
@@ -262,10 +277,12 @@ def main() -> int:
     if merge == "yolo":
         try:
             login, _ = bot_identity.read()
-        except _common.UnexpectedShape:
-            return _common.fail(CONTROL_PLANE_ERROR.format(branch=default_branch))
+        except _common.GH_READ_FAILED:
+            return unreadable("the bot's own identity", IDENTITY_READABLE)
         if not has_valid_control_plane_codeowners(repo, default_branch, login):
             return _common.fail(CONTROL_PLANE_ERROR.format(branch=default_branch))
+        if bypass is None:
+            return unreadable("an update ruleset")
         if bypass != "pull_requests_only":
             return _common.fail(
                 YOLO_BYPASS_ERROR.format(branch=default_branch, actual=bypass)
@@ -278,6 +295,8 @@ def main() -> int:
             else "always"
             for rule_type in ("creation", "deletion")
         }
+        if None in lifecycle.values():
+            return unreadable("a creation or deletion ruleset")
         unsafe_lifecycle = {
             rule_type: actual
             for rule_type, actual in lifecycle.items()
@@ -294,6 +313,8 @@ def main() -> int:
             fetch(ruleset_id) for ruleset_id in ruleset_ids(rules, "pull_request")
         ]
         if not has_control_plane_review(pull_request_rulesets):
+            if None in pull_request_rulesets:
+                return unreadable("a pull-request ruleset")
             return _common.fail(CONTROL_PLANE_ERROR.format(branch=default_branch))
         print(
             "Security preflight passed: yolo may merge pull requests, direct "

@@ -10,9 +10,11 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from tend.runtime.shared import _common
+from tend.runtime.shared import _common, _issue
 
 LABEL = "review-reviewers-tracking"
+LABEL_DESCRIPTION = "Monthly tracker for review-reviewers evidence"
+LABEL_COLOR = "ededed"
 TRACKING_BODY = """Monthly tracking issue for `review-reviewers`. Per-target evidence lives in secret gists owned by the bot. A comment below is posted when each target's gist is first created.
 
 **Do not close manually** — a new issue is created each month, and prior months are closed automatically.
@@ -91,6 +93,7 @@ def prepare(target: str, *, now: datetime | None = None) -> int:
     if matches:
         tracking_number = matches[0]
     else:
+        _issue.ensure_label(LABEL, LABEL_DESCRIPTION, LABEL_COLOR)
         tracking_number = _issue_number(
             _common.gh(
                 "issue",

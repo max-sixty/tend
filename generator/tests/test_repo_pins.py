@@ -738,8 +738,8 @@ def test_skills_cite_files_rather_than_at_include_them() -> None:
 
 # Inline `run:` bodies in the composite actions. Nothing else lints them:
 # actionlint only reads workflow files (it parses an action.yaml as a malformed
-# workflow — "jobs section is missing"), and the shellcheck hook's `files:`
-# regex covers the standalone step scripts, not `claude/` or `codex/`.
+# workflow — "jobs section is missing"), and the shellcheck hook reads
+# standalone shell scripts, not the bodies embedded in an action.yaml.
 # Replace `${{ … }}` with an opaque shell variable before checking composite
 # bodies. A literal placeholder would make shellcheck report on the replacement
 # instead of the code (`[ -z "literal" ]` → SC2157 "always false").

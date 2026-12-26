@@ -1,7 +1,5 @@
 """Verify an install PR using the generator installed by its pinned action.
 
-The checkout may contain only the PR head. Fetch the repository's default
-branch before regeneration so local default-branch detection stays correct.
 Compare against HEAD after staging intents: plain worktree diffs miss newly
 emitted files and deletions staged by git add.
 """
@@ -21,19 +19,6 @@ from tend.runtime.shared import _common
 GENERATED_DIRS = (".github", ".config")
 CODEOWNERS_PATHS = ("CODEOWNERS", "docs/CODEOWNERS")
 GENERATED_PATHS = (*GENERATED_DIRS, *CODEOWNERS_PATHS)
-
-
-def prepare_default_branch() -> None:
-    repo = _common.require_env("GITHUB_REPOSITORY")["GITHUB_REPOSITORY"]
-    branch = _common.gh_json("api", f"repos/{repo}")["default_branch"]
-    remote = f"refs/remotes/origin/{branch}"
-    subprocess.run(
-        ["git", "fetch", "origin", "--depth", "1", f"+refs/heads/{branch}:{remote}"],
-        check=True,
-    )
-    subprocess.run(
-        ["git", "symbolic-ref", "refs/remotes/origin/HEAD", remote], check=True
-    )
 
 
 def check_drift() -> int:
@@ -59,7 +44,6 @@ def check_drift() -> int:
 
 
 def main() -> int:
-    prepare_default_branch()
     subprocess.run(
         [sys.executable, "-I", "-m", "tend", "init", "--with-install-test"], check=True
     )

@@ -35,6 +35,26 @@ from tend.workflows import (
 )
 
 
+def _detect_default_branch() -> str:
+    """The repository's default branch, read from the GitHub API.
+
+    `origin/HEAD` is no substitute where `gh` can answer: `actions/checkout`
+    never creates it, and a clone made before the default branch was renamed
+    keeps the old one. The local ref is read only when `gh` resolves no
+    repository, the same condition that drops the fork guard.
+    """
+    repo = detect_repo()
+    if repo is None:
+        return _detect_default_branch_local()
+    branch = detect_default_branch(repo)
+    if branch is None:
+        raise click.ClickException(
+            f"Could not read the default branch of {repo}; rerun once `gh` "
+            "can reach the API."
+        )
+    return branch
+
+
 def _detect_default_branch_local() -> str:
     """Detect the default branch from the local git remote."""
     try:
@@ -211,7 +231,7 @@ def init(config_path: Path | None, dry_run: bool, with_install_test: bool) -> No
         "init",
     )
     cfg = Config.load(config_path)
-    cfg.default_branch = _detect_default_branch_local()
+    cfg.default_branch = _detect_default_branch()
     try:
         cfg.repo_owner = detect_canonical_owner() or ""
     except OwnerLookupError as e:

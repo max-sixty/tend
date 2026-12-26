@@ -519,6 +519,42 @@ def test_init_warns_when_canonical_owner_undetected(
     assert "could not detect the canonical repo owner" in result.output
 
 
+def test_init_reads_default_branch_from_api_without_origin_head(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`actions/checkout` creates no `origin/HEAD`, so a nightly regen on a
+    repo whose default branch isn't `main` must take it from the API rather
+    than fall back to `main`."""
+    _write_config(tmp_path, "bot_name: test-bot")
+    monkeypatch.chdir(tmp_path)
+    subprocess.run(["git", "init", "-q", "-b", "launcher"], check=True)
+    monkeypatch.setattr("tend.cli.detect_repo", lambda: "owner/repo")
+    monkeypatch.setattr("tend.cli.detect_default_branch", lambda repo: "launcher")
+    monkeypatch.setattr("tend.cli.detect_canonical_owner", lambda: "owner")
+
+    result = CliRunner().invoke(main, ["init"])
+    assert result.exit_code == 0, result.output
+    triage = (_workflow_dir(tmp_path) / "tend-triage.yaml").read_text()
+    assert "ref: launcher" in triage
+    assert "ref: main" not in triage
+
+
+def test_init_refuses_when_the_default_branch_read_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A repo `gh` resolved but whose default branch the API would not return
+    stops `init` rather than stamping `main` into every workflow."""
+    _write_config(tmp_path, "bot_name: test-bot")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("tend.cli.detect_repo", lambda: "owner/repo")
+    monkeypatch.setattr("tend.cli.detect_default_branch", lambda repo: None)
+
+    result = CliRunner().invoke(main, ["init"])
+    assert result.exit_code != 0
+    assert "Could not read the default branch of owner/repo" in result.output
+    assert not _workflow_dir(tmp_path).exists()
+
+
 def test_init_refuses_when_the_owner_read_fails(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -628,7 +664,7 @@ def test_yolo_init_output_passes_exact_workflow_check_with_same_context(
         encoding="utf-8",
     )
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr("tend.cli._detect_default_branch_local", lambda: "trunk")
+    monkeypatch.setattr("tend.cli._detect_default_branch", lambda: "trunk")
     monkeypatch.setattr("tend.cli.detect_canonical_owner", lambda: "canonical-org")
 
     initialized = CliRunner().invoke(main, ["init", "-c", str(config_path)])
@@ -1429,53 +1465,10 @@ def test_install_test_drift_check_sees_every_direction(
         assert expected in output
 
 
-def test_install_test_fetches_non_main_default_branch(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    fake_gh,
-) -> None:
-    remote = tmp_path / "upstream"
-    remote.mkdir()
-    git = ("git", "-c", "user.email=tend@example.com", "-c", "user.name=tend")
-    subprocess.run([*git, "init", "-q", "-b", "trunk"], cwd=remote, check=True)
-    (remote / "README").write_text("upstream\n")
-    subprocess.run([*git, "add", "."], cwd=remote, check=True)
-    subprocess.run([*git, "commit", "-qm", "initial"], cwd=remote, check=True)
-    checkout = tmp_path / "checkout"
-    checkout.mkdir()
-    subprocess.run([*git, "init", "-q", "-b", "topic"], cwd=checkout, check=True)
-    subprocess.run(
-        [*git, "remote", "add", "origin", str(remote)], cwd=checkout, check=True
-    )
-    monkeypatch.chdir(checkout)
-    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/repo")
-    fake_gh.respond("api", "repos/owner/repo", with_={"default_branch": "trunk"})
-
-    verify_generation.prepare_default_branch()
-
-    assert (
-        subprocess.check_output(
-            ["git", "symbolic-ref", "refs/remotes/origin/HEAD"],
-            text=True,
-        ).strip()
-        == "refs/remotes/origin/trunk"
-    )
-    assert (
-        subprocess.check_output(
-            ["git", "show", "origin/HEAD:README"],
-            text=True,
-        )
-        == "upstream\n"
-    )
-
-
 def test_install_test_regenerates_with_the_installed_python(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     calls = []
-    monkeypatch.setattr(
-        verify_generation, "prepare_default_branch", lambda: calls.append("prepare")
-    )
 
     def run(command, **kwargs):
         assert kwargs == {"check": True}
@@ -1490,7 +1483,6 @@ def test_install_test_regenerates_with_the_installed_python(
     monkeypatch.setattr(verify_generation, "check_drift", drift)
     assert verify_generation.main() == 1
     assert calls == [
-        "prepare",
         [
             verify_generation.sys.executable,
             "-I",

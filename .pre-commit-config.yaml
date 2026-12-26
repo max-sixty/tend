@@ -9,13 +9,13 @@ repos:
   # only meant that each new Python directory arrived unlinted and stayed that
   # way until someone noticed.
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: 38633d9dcfcefeec97cfd6ca7d3466f08dd696d4  # frozen: v0.17.7
+    rev: 580f4ecf88124e8226fb96231fe92f115d14b339  # frozen: v0.17.8
     hooks:
       - id: ruff-check
         args: ["--fix"]
       - id: ruff-format
   - repo: https://github.com/astral-sh/uv-pre-commit
-    rev: 2eebb15a678f00f4bbce9fd2eea72aa5213b3dbd  # frozen: 0.13.15
+    rev: 9c045ec19dc98040ec6b39dc18b1939e9640187a  # frozen: 0.14.0
     hooks:
       # One lockfile at the workspace root covers the generator member too.
       - id: uv-lock
@@ -41,17 +41,19 @@ repos:
           - 'unexpected key "queue" for "concurrency" section'
         types: [file]
         files: ^generator/tests/_regtest_outputs/test_generate\..*\.out$
-  # Step bodies in standalone scripts (shared/steps/, claude/, codex/, proxy/,
-  # generator/src/tend/templates/, .config/codex-cloud/) are invisible to
-  # actionlint's built-in shellcheck, so run shellcheck directly at warning
-  # severity. The inline `run:` bodies that remain in claude/ and codex/ are
+  # Standalone shell scripts are invisible to actionlint's built-in
+  # shellcheck, so run shellcheck directly at warning severity. The hook's
+  # default `types: [shell]` selects by extension, or by shebang for a file
+  # committed executable, so a new script is linted wherever it lands; eval
+  # cases hold captured evidence, not code.
+  # The inline `run:` bodies in every composite action's action.yaml are
   # covered by test_inline_run_bodies_pass_shellcheck.
   - repo: https://github.com/shellcheck-py/shellcheck-py
-    rev: a6564f5d57444e123433a5c9af733e3975c77229  # frozen: v0.11.0.1-1
+    rev: 8dc88d495a00d8777322d609d3bbeb32fe16bfda  # frozen: v0.12.0.1
     hooks:
       - id: shellcheck
         args: ["-S", "warning"]
-        files: ^((shared/steps|claude|codex)/.*\.sh|generator/src/tend/templates/.*\.sh|proxy/.*\.sh|plugins/.*\.sh|\.config/codex-cloud/environment\.sh)$
+        exclude: ^evals/cases/
   - repo: local
     hooks:
       # The Claude Code slash-command preprocessor treats a backticked token
