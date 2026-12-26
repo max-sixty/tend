@@ -6,6 +6,34 @@ published verbatim as that version's GitHub Release notes
 0.1.1 predate this changelog; see the compare views at
 https://github.com/max-sixty/tend/compare for their history.
 
+## 0.3.35
+
+### Improved
+
+- Claude Code 2.1.353 and uv 0.14.0 (with `uv_build>=0.12,<0.15` and locked proxy dependencies `asgiref` 3.13.0, `pylsqpack` 1.2.0 and `urwid` 4.2.5). ([#1883](https://github.com/max-sixty/tend/pull/1883), [#1884](https://github.com/max-sixty/tend/pull/1884))
+- The Codex harness and refresh action pin `@openai/codex` 0.177.4, and `tend runtime codex check-cli` accepts Codex 0.175.0+'s unknown-key error format without `--strict-config`. Since [0.175.0](https://github.com/openai/codex/releases/tag/rust-v0.175.0), Codex accepts only a frozen set of legacy keys through `-c`/`--config` and fails `codex exec` on any other; a repository passing a non-legacy key through `args` in `.config/tend.yaml` now fails every Codex job before the session starts and needs that setting in a dedicated Codex flag or `config.toml`. ([#1852](https://github.com/max-sixty/tend/pull/1852))
+- `tend runtime land-pr intend` checks who pushed a PR's head from the head repository's GitHub activity log (`push` or `branch_creation`) instead of requiring sessions to post a `tend/land/pushed` status, removing `tend runtime land-pr pushed` and the push-recording step from bundled skills. ([#1875](https://github.com/max-sixty/tend/pull/1875))
+- Review sessions file confirmed, caller-reachable defects that predate the PR on the default branch as issues directly, and `respond-on-thread` approves the current head when its reply concedes the last finding holding a `COMMENT` review. ([#1899](https://github.com/max-sixty/tend/pull/1899), [#1900](https://github.com/max-sixty/tend/pull/1900))
+- `run-tend` drops the rule against ending a turn while background work runs on Claude (which waits for background subagents and commands); `codex/agents-tail.md` keeps the rule for Codex. ([#1888](https://github.com/max-sixty/tend/pull/1888))
+
+### Fixed
+
+- `tend runtime active-subject-runs` batches job lookups for active `tend-land` and `tend-triage` runs through GraphQL `nodes(ids:)` (up to 100 runs per query) instead of one REST `/jobs` call per queued run. ([#1902](https://github.com/max-sixty/tend/pull/1902))
+- `tend-notifications` skips threads from another repository sharing the same bot account when that repository's `.config/tend.yaml` names this bot and leaves `notifications` enabled, using one shared `notification_snapshot.owned()` filter across `notifications-check` and the new `tend runtime notifications-snapshot` command. ([#1901](https://github.com/max-sixty/tend/pull/1901))
+- Generated `tend-review` and `tend-mention` workflows name each run `#<number> <title>`, and `active-subject-runs` matches runs by subject number rather than display title so mid-run retitling or shared titles do not hide an active run; the site Worker selects Tend runs by workflow path. ([#1876](https://github.com/max-sixty/tend/pull/1876))
+- `tend init` reads the default branch from the GitHub API whenever `gh` resolves the repository (falling back to `origin/HEAD` and `main` only when `gh` cannot resolve a repo), and `tend runtime verify-generation` drops its redundant default-branch fetch. ([#1890](https://github.com/max-sixty/tend/pull/1890), [#1891](https://github.com/max-sixty/tend/pull/1891))
+- `tend runtime security-preflight` reports unreadable GitHub ruleset or bot-identity reads in `yolo` mode as failed reads (`YOLO_UNREADABLE_ERROR`) rather than branch-protection drift pointing to `tend check --fix`. ([#1879](https://github.com/max-sixty/tend/pull/1879))
+- `review-runs prepare-evidence` and `review-reviewers prepare-evidence` create their monthly tracking label when missing before filing the tracking issue. ([#1893](https://github.com/max-sixty/tend/pull/1893))
+
+### Documentation
+
+- `AGENTS.md`, `README.md` and `docs/security-model.md` document how Codex installs plugins and cites `$<skill-name>` mentions, note that PR instruction restoration runs in `event_checkout.py` with `--worktree`, and add guidance on reading existing GitHub state before writing new records. ([#1877](https://github.com/max-sixty/tend/pull/1877), [#1881](https://github.com/max-sixty/tend/pull/1881), [#1882](https://github.com/max-sixty/tend/pull/1882))
+
+### Internal
+
+- Generator all-workflow invariant tests run over a single `_every_workflow` corpus that includes `tend-land` and the Codex credential refresher, and the `shellcheck` pre-commit hook selects every shell script by type (including executable `shared/steps/tend`). ([#1880](https://github.com/max-sixty/tend/pull/1880), [#1885](https://github.com/max-sixty/tend/pull/1885))
+- Development, site and eval dependency updates (`css-select` 7.0.0 override for patched `domutils`, `hono` 4.13.28 in `evals/`, pre-commit hooks, site/worker lockfiles, `WORKTRUNK_VERSION` 0.85.1, `actions/upload-pages-artifact` v5.0.1). ([#1886](https://github.com/max-sixty/tend/pull/1886), [#1894](https://github.com/max-sixty/tend/pull/1894), [#1895](https://github.com/max-sixty/tend/pull/1895))
+
 ## 0.3.34
 
 ### Improved
