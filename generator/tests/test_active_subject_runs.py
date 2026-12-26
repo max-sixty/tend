@@ -38,12 +38,17 @@ case "$*" in
     file="$RUNS_DIR/$status.json"
     [ -f "$file" ] && emit "$(cat "$file")" || emit '{"workflow_runs": []}'
     ;;
-  *"/actions/runs/"*"/jobs"*)
-    args="$*"
-    rid="${args#*/actions/runs/}"
-    rid="${rid%%/*}"
-    file="$RUNS_DIR/jobs-$rid.json"
-    [ -f "$file" ] && emit "$(cat "$file")" || emit '{"jobs": []}'
+  "api graphql --input -")
+    body=$(cat)
+    [ "$(jq '.variables.ids | length' <<<"$body")" -le 100 ] || exit 1
+    page=$(jq -r '.variables.after // 0' <<<"$body")
+    emit "$(for nid in $(jq -r '.variables.ids[]' <<<"$body"); do
+      file="$RUNS_DIR/jobs-${nid#WFR_}.json"
+      [ -f "$file" ] || file=/dev/null
+      jq -cs --arg id "$nid" --argjson p "$page" '{id: $id, checkSuite: {checkRuns: {
+        pageInfo: {hasNextPage: (length > $p + 1), endCursor: "\($p + 1)"},
+        nodes: (.[$p].jobs // [])}}}' "$file"
+    done | jq -cs '{data: {nodes: .}}')"
     ;;
   *"/pulls/"*) emit "$(cat "$SUBJECT_JSON")" ;;
   *) exit 1 ;;
@@ -74,6 +79,7 @@ def _run(
     updated = created_ago_hours if updated_ago_hours is None else updated_ago_hours
     return {
         "id": rid,
+        "node_id": f"WFR_{rid}",
         "name": name,
         "path": f".github/workflows/{name}.yaml",
         "status": status,
@@ -186,18 +192,44 @@ def test_a_tend_land_session_owns_the_pr_its_job_names(
     _stage(env, "in_progress", mine, other, finished)
     jobs = {
         111: [
-            {"name": "check", "status": "completed"},
-            {"name": "repair #4082", "status": "in_progress"},
+            {"name": "check", "status": "COMPLETED"},
+            {"name": "repair #4082", "status": "IN_PROGRESS"},
         ],
         # Titled like the PR, but its session works on another one.
-        112: [{"name": "land #77", "status": "queued"}],
-        113: [{"name": "land #4082", "status": "completed"}],
+        112: [{"name": "land #77", "status": "QUEUED"}],
+        113: [{"name": "land #4082", "status": "COMPLETED"}],
     }
     for rid, listed in jobs.items():
         (Path(env["RUNS_DIR"]) / f"jobs-{rid}.json").write_text(
             json.dumps({"jobs": listed})
         )
     assert [run["id"] for run in _subject_runs(env)] == [111]
+
+
+def test_many_tend_land_runs_batch_into_graphql_chunks_with_no_rest_job_calls(
+    env: dict[str, str],
+) -> None:
+    """A deep queue of tend-land runs must not burn one REST `/jobs` call per
+    run. Over 100 candidate runs split into 100-ID GraphQL chunks, staying
+    within GitHub's `nodes(ids:)` cap."""
+    runs = [
+        _run(1000 + i, "tend-land", "queued", title="tend-land") for i in range(105)
+    ]
+    _stage(env, "queued", *runs)
+    # Place the owning job on run 1104 so the second 100-ID chunk must execute.
+    (Path(env["RUNS_DIR"]) / "jobs-1104.json").write_text(
+        json.dumps(
+            {
+                "jobs": [
+                    {"name": "check", "status": "COMPLETED"},
+                    {"name": "land #4082", "status": "QUEUED"},
+                ]
+            }
+        )
+    )
+    assert [run["id"] for run in _subject_runs(env)] == [1104]
+    calls = Path(env["GH_CALLS"]).read_text().splitlines()
+    assert sum(call == "api graphql --input -" for call in calls) == 2
 
 
 def test_deployment_gated_run_is_a_subject_candidate(env: dict[str, str]) -> None:
@@ -397,13 +429,13 @@ def test_batch_releases_completed_subjects_while_other_legs_continue(
     )
     for rid, jobs in {
         201: [
-            {"name": "triage #4082", "status": "completed"},
-            {"name": "triage #77", "status": "in_progress"},
+            {"name": "triage #4082", "status": "COMPLETED"},
+            {"name": "triage #77", "status": "IN_PROGRESS"},
         ],
         202: [
-            {"name": "select", "status": "completed"},
-            {"name": "triage #78", "status": "in_progress"},
-            {"name": "triage #4082", "status": "queued"},
+            {"name": "select", "status": "COMPLETED"},
+            {"name": "triage #78", "status": "IN_PROGRESS"},
+            {"name": "triage #4082", "status": "QUEUED"},
         ],
     }.items():
         (Path(env["RUNS_DIR"]) / f"jobs-{rid}.json").write_text(
@@ -412,14 +444,15 @@ def test_batch_releases_completed_subjects_while_other_legs_continue(
     assert [run["id"] for run in _subject_runs(env)] == [202]
 
 
-@pytest.mark.parametrize("status", ["queued", "completed"])
+@pytest.mark.parametrize("status", ["QUEUED", "COMPLETED"])
 def test_batch_ownership_reads_every_run_and_job_page(
     env: dict[str, str], status: str
 ) -> None:
     """The owner and its subject leg both fall beyond the first API page.
 
-    The fake models gh's paginated object responses. Reading just one page
-    either misses the owner entirely or keeps an already completed subject.
+    The fake models paginated REST run listings and paginated GraphQL
+    `checkRuns` pages. Reading just one page either misses the owner entirely
+    or keeps an already completed subject.
     """
     pages = [
         {
@@ -446,7 +479,7 @@ def test_batch_ownership_reads_every_run_and_job_page(
     job_pages = [
         {
             "jobs": [
-                {"name": f"triage #{i}", "status": "completed"} for i in range(100, 200)
+                {"name": f"triage #{i}", "status": "COMPLETED"} for i in range(100, 200)
             ]
         },
         {"jobs": [{"name": "triage #4082", "status": status}]},
@@ -454,7 +487,7 @@ def test_batch_ownership_reads_every_run_and_job_page(
     (runs_dir / "jobs-201.json").write_text(
         "\n".join(json.dumps(page) for page in job_pages)
     )
-    expected = [201] if status == "queued" else []
+    expected = [201] if status == "QUEUED" else []
     assert [run["id"] for run in _subject_runs(env)] == expected
     calls = Path(env["GH_CALLS"]).read_text().splitlines()
     listings = [call for call in calls if "/actions/runs" in call]
@@ -473,8 +506,8 @@ def test_batch_releases_issues_select_dropped(env: dict[str, str]) -> None:
         json.dumps(
             {
                 "jobs": [
-                    {"name": "select", "status": "completed"},
-                    {"name": "triage #77", "status": "in_progress"},
+                    {"name": "select", "status": "COMPLETED"},
+                    {"name": "triage #77", "status": "IN_PROGRESS"},
                 ]
             }
         )
@@ -485,17 +518,17 @@ def test_batch_releases_issues_select_dropped(env: dict[str, str]) -> None:
 @pytest.mark.parametrize(
     "jobs",
     [
-        [{"name": "select", "status": "completed"}],
+        [{"name": "select", "status": "COMPLETED"}],
         # A consumer's `workflow_extra.jobs` addition is not the matrix.
         [
-            {"name": "select", "status": "completed"},
-            {"name": "notify", "status": "in_progress"},
+            {"name": "select", "status": "COMPLETED"},
+            {"name": "notify", "status": "IN_PROGRESS"},
         ],
         # A numbered extra job is not the matrix either, and its completion
         # releases nothing.
         [
-            {"name": "select", "status": "completed"},
-            {"name": "notify #4082", "status": "completed"},
+            {"name": "select", "status": "COMPLETED"},
+            {"name": "notify #4082", "status": "COMPLETED"},
         ],
     ],
     ids=["select-only", "select-and-extra-job", "select-and-numbered-extra-job"],

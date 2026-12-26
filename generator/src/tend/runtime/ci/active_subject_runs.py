@@ -43,6 +43,26 @@ SUBJECT_RUN_RE = re.compile(r"^#(\d+) ")
 # `workflow_extra.jobs` can add other jobs to the run, numbered ones included.
 TRIAGE_MATRIX_JOB_RE = re.compile(r"^triage #(\d+)$")
 
+# GitHub's GraphQL `nodes(ids:)` accepts at most 100 IDs per query and charges
+# one point of the separate 5,000-point GraphQL budget for all of them.
+GRAPHQL_NODES_LIMIT = 100
+
+JOBS_QUERY = """
+query($ids: [ID!]!, $after: String) {
+  nodes(ids: $ids) {
+    ... on WorkflowRun {
+      id
+      checkSuite {
+        checkRuns(first: 100, after: $after, filterBy: { checkType: LATEST }) {
+          pageInfo { hasNextPage endCursor }
+          nodes { name status }
+        }
+      }
+    }
+  }
+}
+"""
+
 # A run whose state has not moved in this long is never going to deliver.
 # GitHub documents no queue-time cancellation for its hosted runners — the 24h
 # one covers self-hosted — so this bound rests on observed state rather than a
@@ -135,7 +155,21 @@ def fetch_active_runs(repo: str) -> list[dict[str, Any]]:
     return list(runs.values())
 
 
-def fetch_job_subjects(repo: str, runs: list[dict[str, Any]]) -> dict[int, set[int]]:
+def _jobs(node_ids: list[str], after: str | None = None) -> dict[str, list[Any]]:
+    """Each run's jobs by the run's node id, read 100 runs to a request."""
+    body = {"query": JOBS_QUERY, "variables": {"ids": node_ids, "after": after}}
+    response = _common.gh_json("api", "graphql", "--input", "-", input=json.dumps(body))
+    jobs: dict[str, list[Any]] = {}
+    for run in response["data"]["nodes"]:
+        page = run["checkSuite"]["checkRuns"]
+        jobs[run["id"]] = page["nodes"]
+        if page["pageInfo"]["hasNextPage"]:
+            rest = _jobs([run["id"]], page["pageInfo"]["endCursor"])
+            jobs[run["id"]] += rest[run["id"]]
+    return jobs
+
+
+def fetch_job_subjects(runs: list[dict[str, Any]]) -> dict[int, set[int]]:
     """Read batch IDs before expansion, then release completed matrix subjects.
 
     GitHub's runs API does not expose dispatch inputs. Triage's generated
@@ -147,6 +181,13 @@ def fetch_job_subjects(repo: str, runs: list[dict[str, Any]]) -> dict[int, set[i
     has no age-based expiry, since how long GitHub holds one isn't ours to
     bound.
     """
+    node_ids = [
+        run["node_id"] for run in runs if run.get("path") in SUBJECT_JOBS_WORKFLOWS
+    ]
+    jobs_by_run: dict[str, list[Any]] = {}
+    for start in range(0, len(node_ids), GRAPHQL_NODES_LIMIT):
+        jobs_by_run.update(_jobs(node_ids[start : start + GRAPHQL_NODES_LIMIT]))
+
     subjects: dict[int, set[int]] = {}
     for run in runs:
         if run.get("path") not in SUBJECT_JOBS_WORKFLOWS:
@@ -170,15 +211,9 @@ def fetch_job_subjects(repo: str, runs: list[dict[str, Any]]) -> dict[int, set[i
                 subjects[int(run["id"])] = set()
                 continue
             selected.update(numbers)
-        jobs = [
-            job
-            for page in _common.gh_pages(
-                f"repos/{repo}/actions/runs/{run['id']}/jobs?per_page=100"
-            )
-            for job in page["jobs"]
-        ]
+        jobs = jobs_by_run[run["node_id"]]
         selected_done = any(
-            job.get("name") == "select" and job["status"] == "completed" for job in jobs
+            job.get("name") == "select" and job["status"] == "COMPLETED" for job in jobs
         )
         expanded = any(
             TRIAGE_MATRIX_JOB_RE.match(str(job.get("name") or "")) for job in jobs
@@ -189,7 +224,7 @@ def fetch_job_subjects(repo: str, runs: list[dict[str, Any]]) -> dict[int, set[i
         for job in jobs:
             if match := job_re.search(str(job.get("name") or "")):
                 number = int(match.group(1))
-                if job["status"] == "completed":
+                if job["status"] == "COMPLETED":
                     selected.discard(number)
                 else:
                     selected.add(number)
@@ -207,7 +242,7 @@ def main(subject_url: str) -> int:
             subject_number=int(subject["number"]),
             own_run_id=int(os.environ.get("GITHUB_RUN_ID") or 0),
             now=datetime.now(UTC),
-            job_subjects=fetch_job_subjects(repo, runs),
+            job_subjects=fetch_job_subjects(runs),
         )
     )
     return 0
