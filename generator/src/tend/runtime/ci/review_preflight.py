@@ -7,10 +7,13 @@ command after ``--`` makes the check the final posting boundary; that form
 never retargets, propagates the command's exit status, and writes its own
 status lines to stderr so the command's stdout reaches a pipe unmixed.
 
-``start`` records one consistent initial snapshot and prepares the prior-review
-incremental, while ``post`` protects the final outward action. Keeping both in
-one review-domain command makes the state passed between them explicit without
-turning unrelated runner helpers into a single application.
+``check`` runs ahead of checkout, setup, and agent boot to publish
+``should_run`` for queued runs whose PR is already closed or whose live head
+already carries a standing bot review. ``start`` records one consistent initial
+snapshot and prepares the prior-review incremental, while ``post`` protects the
+final outward action. Keeping all three in one review-domain command makes the
+state passed between them explicit without turning unrelated runner helpers
+into a single application.
 
 The installed Tend launcher preserves closed stdout, so failed status delivery
 cannot advance the reviewed-head pin.
@@ -52,15 +55,12 @@ def _pr_view(pr: str, repo: str, fields: str) -> dict[str, Any] | None:
     return result if isinstance(result, dict) else None
 
 
+def _event_action() -> str:
+    return str(_common.event_payload().get("action") or "")
+
+
 def _event_forces_review() -> bool:
-    path = os.environ.get("GITHUB_EVENT_PATH")
-    if not path:
-        return False
-    try:
-        event = json.loads(Path(path).read_text())
-    except (OSError, json.JSONDecodeError):
-        return False
-    return isinstance(event, dict) and event.get("action") == "ready_for_review"
+    return _event_action() == "ready_for_review"
 
 
 def _ready_replaces(at_head: object) -> bool:
@@ -73,6 +73,42 @@ def _ready_replaces(at_head: object) -> bool:
         _event_forces_review()
         and isinstance(at_head, dict)
         and at_head.get("draft_mode") is True
+    )
+
+
+def _set_should_run(should_run: bool, reason: str) -> int:
+    print(f"{'run' if should_run else 'skip'}: {reason}")
+    _common.set_output("should_run", str(should_run).lower())
+    return 0
+
+
+def check(pr: str) -> int:
+    """Decide before setup and agent boot whether *pr* still needs a session."""
+    try:
+        repo = _common.repository()
+        state = _common.gh_json("pr", "view", pr, "--repo", repo, "--json", "state")[
+            "state"
+        ]
+        if not isinstance(state, str) or not state:
+            raise _common.UnexpectedShape(f"PR #{pr} missing state")
+        if state != "OPEN":
+            return _set_should_run(False, f"PR #{pr} is {state}")
+        # Either event can replace a draft-mode pass or wake landing on a head
+        # that was already reviewed before becoming draft or closing.
+        if _event_action() in {"ready_for_review", "reopened"}:
+            return _set_should_run(True, "PR became ready or was reopened")
+        review_state = bot_review_state.fetch_review_state(pr, repo=repo)
+    except (*_common.GH_READ_FAILED, KeyError, TypeError, ValueError):
+        _common.annotate("warning", f"could not read PR #{pr}; proceeding with review")
+        return _set_should_run(True, f"could not read PR #{pr}")
+    at_head = review_state["at_head"]
+    if at_head is None:
+        return _set_should_run(
+            True, f"{review_state['head_sha']} has no standing bot review"
+        )
+    return _set_should_run(
+        False,
+        f"{review_state['head_sha']} already carries {at_head['state']} review {at_head['id']}",
     )
 
 

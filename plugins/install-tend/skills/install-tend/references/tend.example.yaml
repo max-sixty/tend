@@ -170,15 +170,15 @@ bot_name: my-project-bot
 # the agent (see "The agent's sandbox" below); what the PR itself changes,
 # such as a new dependency in its lockfile, the agent installs in the session.
 #
-# `tend-notifications` decides up front whether the agent needs to boot and
-# injects an `if:` guard on every setup step so a run with no unread
-# notifications or possible PR conflicts does no setup either. A user-supplied
-# `if:` narrows that guard; it cannot run setup after the pre-check declined the
-# job. Write it as a plain expression or one whole `${{ ... }}`; mixing the two
-# is rejected at `init`.
+# Workflows with a pre-check (`tend-review`, `tend-notifications`, and
+# `tend-land`) decide up front whether the agent needs to boot and inject an
+# `if:` guard on every setup step so a skipped run does no setup either. A
+# user-supplied `if:` narrows that guard; it cannot run setup after the
+# pre-check declined the job. Write it as a plain expression or one whole
+# `${{ ... }}`; mixing the two is rejected at `init`.
 #
 # The two forms below show the config and the YAML they produce inside the
-# `steps:` block. `tend-notifications` adds its no-work guard to each step.
+# `steps:` block. Workflows with a pre-check add their guard to each step.
 #
 # `uses`:
 #
@@ -189,7 +189,7 @@ bot_name: my-project-bot
 #     #   - uses: astral-sh/setup-uv@v10.2.0
 #     #     if: steps.check.outputs.count != '0' || steps.check.outputs.conflict_count != '0' || github.event_name == 'workflow_dispatch'
 #     #
-#     # in other workflows:
+#     # in workflows without a pre-check:
 #     #   - uses: astral-sh/setup-uv@v10.2.0
 #
 # `uses` with action inputs and step-level env:

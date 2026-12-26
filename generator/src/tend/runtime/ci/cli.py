@@ -150,6 +150,12 @@ def preflight() -> None:
     """Bind a review post to the open PR head actually reviewed."""
 
 
+@preflight.command("check")
+@click.argument("pr", type=ID)
+def check_review(pr: str) -> None:
+    _run(lambda: review_preflight.check(pr))
+
+
 @preflight.command("start")
 @click.argument("pr", type=ID)
 def start_review(pr: str) -> None:

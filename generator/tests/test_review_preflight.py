@@ -30,6 +30,8 @@ case "$*" in
                               emit "$(cat "$PR_JSON")" ;;
   "pr view "*"--json headRefOid,state"*)
                               emit "$(cat "$FINAL_PR_JSON")" ;;
+  "pr view "*"--json state"*)
+                              emit "$(cat "$FINAL_PR_JSON")" ;;
   "pr view "*"--json headRefOid"*)
                               emit "$(cat "$BOT_HEAD_JSON")" ;;
   *"/pulls/"*"/comments"*)  emit "$(cat "$INLINE_JSON")" ;;
@@ -193,6 +195,25 @@ class Fixture:
             text=True,
             check=False,
         )
+
+    def check(self, **extra: str) -> tuple[subprocess.CompletedProcess[str], str]:
+        output_file = self.tmp_path / "github-output"
+        output_file.write_text("")
+        result = subprocess.run(
+            runtime_command("review-preflight", "check", PR),
+            cwd=self.work,
+            env=self.env(GITHUB_OUTPUT=str(output_file), **extra),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        lines = [
+            line.split("=", 1)[1]
+            for line in output_file.read_text().splitlines()
+            if line.startswith("should_run=")
+        ]
+        assert len(lines) == 1, f"expected one should_run output, got {lines!r}"
+        return result, lines[0]
 
     def pinned(self) -> str:
         return self.pin.read_text().strip()
@@ -745,3 +766,147 @@ def test_start_refuses_a_pr_whose_author_it_cannot_read(pr: Fixture) -> None:
     assert result.returncode != 0, result.stdout
     assert "could not read PR #" in result.stderr
     assert "author" in result.stderr
+
+
+# ---------------------------------------------------------------------------
+# Pre-boot workflow gate (`review-preflight check`)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "action", ["opened", "synchronize", "ready_for_review", "reopened"]
+)
+def test_check_runs_on_an_open_unreviewed_pr(
+    pr: Fixture, tmp_path: Path, action: str
+) -> None:
+    result, should_run = pr.check(
+        GITHUB_EVENT_PATH=_event(tmp_path / "event.json", action)
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert should_run == "true"
+
+
+@pytest.mark.parametrize("state", ["CLOSED", "MERGED"])
+def test_check_skips_a_closed_or_merged_pr_without_reading_reviews(
+    pr: Fixture, tmp_path: Path, state: str
+) -> None:
+    pr.set_head(pr.head, state)
+
+    result, should_run = pr.check(
+        GITHUB_EVENT_PATH=_event(tmp_path / "event.json", "synchronize")
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert should_run == "false"
+    calls = Path(pr.env()["GH_CALLS"]).read_text()
+    assert "/reviews" not in calls
+    assert "/timeline" not in calls
+
+
+@pytest.mark.parametrize(
+    ("action", "review"),
+    [
+        ("synchronize", _review("HEAD", "earlier finding")),
+        ("synchronize", _review("HEAD", "", state="APPROVED")),
+        ("synchronize", _review("HEAD", DRAFT_REVIEW_MARKER)),
+        ("opened", _review("HEAD", "", state="APPROVED")),
+    ],
+)
+def test_check_skips_when_a_standing_bot_review_already_covers_the_head(
+    pr: Fixture, tmp_path: Path, action: str, review: dict
+) -> None:
+    pr.reviews({**review, "commit_id": pr.reviewed})
+
+    result, should_run = pr.check(
+        GITHUB_EVENT_PATH=_event(tmp_path / "event.json", action)
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert should_run == "false"
+
+
+def test_check_runs_when_a_new_push_moves_past_the_reviewed_head(
+    pr: Fixture, tmp_path: Path
+) -> None:
+    pr.reviews(_review(pr.reviewed, "", state="APPROVED"))
+    pr.push_over_base_merge()
+
+    result, should_run = pr.check(
+        GITHUB_EVENT_PATH=_event(tmp_path / "event.json", "synchronize")
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert should_run == "true"
+
+
+@pytest.mark.parametrize("action", ["ready_for_review", "reopened"])
+@pytest.mark.parametrize(
+    "review",
+    [
+        _review("HEAD", DRAFT_REVIEW_MARKER),
+        _review("HEAD", "full review concern"),
+        _review("HEAD", "", state="APPROVED"),
+    ],
+)
+def test_check_runs_on_ready_for_review_and_reopened_for_an_open_pr(
+    pr: Fixture, tmp_path: Path, action: str, review: dict
+) -> None:
+    """Becoming ready or reopening an open PR can replace a draft review or wake
+    landing on a head already reviewed, so both always boot without reading reviews."""
+    pr.reviews({**review, "commit_id": pr.reviewed})
+
+    result, should_run = pr.check(
+        GITHUB_EVENT_PATH=_event(tmp_path / "event.json", action)
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert should_run == "true"
+    calls = Path(pr.env()["GH_CALLS"]).read_text()
+    assert "/reviews" not in calls
+
+
+def test_check_runs_when_a_force_push_rewrote_the_reviewed_head(
+    pr: Fixture, tmp_path: Path
+) -> None:
+    """Force pushes re-point GitHub's earlier review commit_id at the rewritten
+    head; `check` must use `at_head` rather than raw `commit_id == head_sha`."""
+    rewritten = pr.force_push()
+    pr.reviews(_review(rewritten, "", state="APPROVED"))
+    pr.write(
+        "TIMELINE_JSON",
+        [{"event": "head_ref_force_pushed", "created_at": "2026-01-01T00:00:00Z"}],
+    )
+
+    result, should_run = pr.check(
+        GITHUB_EVENT_PATH=_event(tmp_path / "event.json", "synchronize")
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert should_run == "true"
+
+
+@pytest.mark.parametrize(
+    ("broken_key", "raw_body"),
+    [
+        ("FINAL_PR_JSON", ""),
+        ("FINAL_PR_JSON", "<html>unicorn</html>"),
+        ("FINAL_PR_JSON", '{"state": null}'),
+        ("REVIEWS_JSON", ""),
+        ("REVIEWS_JSON", '{"message": "Server Error"}'),
+        ("BOT_HEAD_JSON", "{}"),
+    ],
+)
+def test_check_fails_open_on_github_read_errors(
+    pr: Fixture, tmp_path: Path, broken_key: str, raw_body: str
+) -> None:
+    pr.reviews(_review(pr.reviewed, "", state="APPROVED"))
+    Path(pr.env()[broken_key]).write_text(raw_body)
+
+    result, should_run = pr.check(
+        GITHUB_EVENT_PATH=_event(tmp_path / "event.json", "synchronize")
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert should_run == "true"
+    assert "::warning::" in result.stdout
