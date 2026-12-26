@@ -1326,23 +1326,77 @@ def test_review_without_setup_checks_out_once(tmp_path: Path) -> None:
     assert "clean" not in checkouts[0]["with"]
 
 
-def test_review_preserves_pending_events_without_an_examined_status(
+def test_review_gates_setup_and_agent_on_the_preflight_check(
     tmp_path: Path,
 ) -> None:
-    """Every event waits for the current session, including ready-for-review."""
-    extra = "setup:\n  - run: npm ci\n"
+    """Every event waits in `queue: max`, and the pre-boot check skips closed or
+    already-reviewed PRs before eyes, checkout, consumer setup, and agent boot."""
+    extra = dedent("""\
+        setup:
+          - run: npm ci
+          - run: ./linux-only.sh
+            if: "runner.os == 'Linux'"
+    """)
     cfg = Config.load(_minimal_config(tmp_path, extra))
     workflows = {wf.filename: wf for wf in generate_all(cfg)}
     content = workflows["tend-review.yaml"].content
     data = yaml.safe_load(content)
     job = data["jobs"]["review"]
+    steps = job["steps"]
 
     assert job["concurrency"]["cancel-in-progress"] is False
     assert job["concurrency"]["queue"] == "max"
     assert "must set\n      # `queue: null`" in content
-    assert all(step.get("id") != "gate" for step in job["steps"])
+    assert all(step.get("id") != "gate" for step in steps)
     assert "steps.gate" not in content
     assert "tend-review/" not in content
+
+    guard = "steps.check.outputs.should_run == 'true'"
+    check_idx = next(i for i, s in enumerate(steps) if s.get("id") == "check")
+    react_idx = next(
+        i for i, s in enumerate(steps) if "runtime reaction add" in s.get("run", "")
+    )
+    checkout_idx = next(
+        i
+        for i, s in enumerate(steps)
+        if str(s.get("uses", "")).startswith("actions/checkout@")
+    )
+    setup_idx = next(i for i, s in enumerate(steps) if s.get("run") == "npm ci")
+    narrowed_idx = next(
+        i for i, s in enumerate(steps) if s.get("run") == "./linux-only.sh"
+    )
+    agent_idx = next(i for i, s in enumerate(steps) if s.get("id") == "harness")
+    report_idx = next(
+        i
+        for i, s in enumerate(steps)
+        if str(s.get("uses", "")).startswith("max-sixty/tend/report-failure@")
+    )
+    unreact_idx = next(
+        i for i, s in enumerate(steps) if "runtime reaction remove" in s.get("run", "")
+    )
+
+    assert (
+        check_idx
+        < react_idx
+        < checkout_idx
+        < setup_idx
+        < narrowed_idx
+        < agent_idx
+        < report_idx
+        < unreact_idx
+    )
+    assert (
+        "tend runtime review-preflight check ${{ github.event.pull_request.number }}"
+        in steps[check_idx]["run"]
+    )
+    assert steps[check_idx]["env"] == {
+        "GITHUB_TOKEN": f"${{{{ secrets.{BOT_TOKEN_SECRET} }}}}"
+    }
+    for idx in (react_idx, checkout_idx, setup_idx, agent_idx):
+        assert steps[idx]["if"] == guard
+    assert steps[narrowed_idx]["if"] == f"({guard}) && (runner.os == 'Linux')"
+    assert steps[report_idx]["if"] == "failure() && steps.harness.outcome == 'skipped'"
+    assert steps[unreact_idx]["if"] == f"always() && {guard}"
 
 
 def test_issue_and_pr_acknowledged_with_eyes(tmp_path: Path) -> None:
@@ -1351,7 +1405,8 @@ def test_issue_and_pr_acknowledged_with_eyes(tmp_path: Path) -> None:
     the author has nothing telling them the bot picked the event up.
 
     So the reaction goes on wherever a session starts, not only on the first
-    one — a push mid-review that boots its own session earns its own eyes.
+    one — a push mid-review that boots its own session earns its own eyes, while
+    a pre-check skip neither adds nor removes it.
     """
     cfg = Config.load(_minimal_config(tmp_path))
     workflows = {wf.filename: wf for wf in generate_all(cfg)}
@@ -1364,8 +1419,7 @@ def test_issue_and_pr_acknowledged_with_eyes(tmp_path: Path) -> None:
     review = yaml.safe_load(workflows["tend-review.yaml"].content)
     react = _eyes_steps(review["jobs"]["review"]["steps"])[0]
     assert react["env"]["TARGET"] == "issues/${{ github.event.pull_request.number }}"
-    # Every review run boots a session, so each one gets a reaction.
-    assert "if" not in react
+    assert react["if"] == "steps.check.outputs.should_run == 'true'"
 
 
 @pytest.mark.parametrize(

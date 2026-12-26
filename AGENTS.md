@@ -327,7 +327,9 @@ Events pass through three layers before the bot does work:
    A false condition skips the job entirely (never enters the concurrency
    group, never queues).
 2. **Custom `should_run` pre-checks** — cheap deterministic steps that decide
-   whether the agent boots: mention's verify job checks engagement, and
+   whether the agent boots: review's pre-check skips PRs that are no longer open
+   and `opened`/`synchronize` runs whose live head already carries a standing
+   bot review, mention's verify job checks engagement, and
    notifications' check repairs repository watching, captures a paginated
    cutoff snapshot, skips subjects a running Tend workflow already holds,
    marks read the closed or merged subjects with nothing after the bot's last

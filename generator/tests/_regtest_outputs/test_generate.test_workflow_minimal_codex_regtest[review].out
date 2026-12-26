@@ -37,7 +37,14 @@ jobs:
       issues: write
     steps:
       - uses: max-sixty/tend/setup-runtime@X.Y.Z
+      - name: Check whether this PR needs a review
+        id: check
+        env:
+          GITHUB_TOKEN: ${{ secrets.TEND_BOT_TOKEN }}
+        run: |
+          tend runtime review-preflight check ${{ github.event.pull_request.number }}
       - name: React with eyes
+        if: steps.check.outputs.should_run == 'true'
         run: |
           tend runtime reaction add
         env:
@@ -49,12 +56,14 @@ jobs:
       # local actions' POST chains; the harness moves the agent's view of it to
       # the PR's topology.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.check.outputs.should_run == 'true'
         with:
           fetch-depth: 0
           token: ${{ secrets.TEND_BOT_TOKEN }}
 
       - uses: max-sixty/tend/codex@X.Y.Z
         id: harness
+        if: steps.check.outputs.should_run == 'true'
         with:
           github_token: ${{ secrets.TEND_BOT_TOKEN }}
           merge: restricted
@@ -72,7 +81,7 @@ jobs:
           github_token: ${{ secrets.TEND_BOT_TOKEN }}
 
       - name: Remove the eyes reaction
-        if: always()
+        if: always() && steps.check.outputs.should_run == 'true'
         run: |
           tend runtime reaction remove
         env:
