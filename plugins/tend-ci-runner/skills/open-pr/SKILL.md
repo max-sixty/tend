@@ -70,8 +70,8 @@ gh pr list --state all --author "$BOT_LOGIN" --limit 200 --json number,title,sta
 When the trigger is an issue/PR comment, also search for sibling PRs that reference that issue number — a merged PR's title or body often cites the issue (`Fixes #123`, `#123` in title) even when the branch name diverged:
 
 ```bash
-gh pr list --state all --search "author:$BOT_LOGIN <issue-number>" \
-  --json number,title,state,mergedAt
+gh pr list --state all --search "<issue-number>" \
+  --json number,title,state,author,mergedAt
 ```
 
 Use title keywords, issue references, and changed files to find candidate siblings. Read their changes and discussion to determine what work remains per **Determine what remains** in `/tend-ci-runner:respond-on-thread`. Apply any prior rejection below when deciding whether to continue an existing PR or open the remaining fix.
@@ -93,9 +93,8 @@ A change a maintainer already turned down leaves its verdict in two places the c
 Search, don't scan. A recency-ordered listing ages a rejection out in bot-throughput time: at a few PRs a day, any `--limit` drops it within weeks, and raising the cap only moves that boundary. A symbol match stays small however many PRs have landed since.
 
 ```bash
-BOT_LOGIN=$(gh api user --jq '.login')
 # <symbol>: the function, file, or config key the change would edit
-gh pr list --state all --search "author:$BOT_LOGIN <symbol>" --limit 100 --json number,title,state,closedAt
+gh pr list --state all --search "<symbol>" --limit 100 --json number,title,state,author,closedAt
 gh pr view <n> --json comments,reviews --jq '[.comments[].body, .reviews[].body]'
 gh pr diff <n>   # what it proposed; the thread records only what was discussed
 gh issue view <n> --json body,comments --jq '[.body, .comments[].body]'
