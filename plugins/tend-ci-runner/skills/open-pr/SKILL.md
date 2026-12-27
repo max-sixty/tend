@@ -67,16 +67,14 @@ BOT_LOGIN=$(gh api user --jq '.login')
 gh pr list --state all --author "$BOT_LOGIN" --limit 200 --json number,title,state
 ```
 
-When the work traces to an issue — the trigger's, or one you matched the bug to — also search for PRs by any author that reference that issue number, and the PRs GitHub links to it. A PR's title or body often cites the issue (`Fixes #123`, `#123` in title) even when its title doesn't name the symptom you reproduced:
+When the trigger is an issue/PR comment, also search for sibling PRs that reference that issue number — a merged PR's title or body often cites the issue (`Fixes #123`, `#123` in title) even when the branch name diverged:
 
 ```bash
-gh pr list --state all --search "<issue-number>" --limit 100 \
+gh pr list --state all --search "<issue-number>" \
   --json number,title,state,author,mergedAt
-gh issue view <issue-number> --json closedByPullRequestsReferences \
-  --jq '.closedByPullRequestsReferences[].number'
 ```
 
-Use title keywords, issue references, and changed files to find candidate siblings. An open PR from someone else that covers the fix is work in flight, not a sibling to continue: you don't push to their branch, so record your findings on that PR or the issue instead of opening a second implementation. Read their changes and discussion to determine what work remains per **Determine what remains** in `/tend-ci-runner:respond-on-thread`. Apply any prior rejection below when deciding whether to continue an existing PR or open the remaining fix.
+Use title keywords, issue references, and changed files to find candidate siblings. Read their changes and discussion to determine what work remains per **Determine what remains** in `/tend-ci-runner:respond-on-thread`. Apply any prior rejection below when deciding whether to continue an existing PR or open the remaining fix.
 
 A fix may have landed directly on the default branch while you worked. Fetch it immediately before creating the PR:
 
@@ -102,7 +100,7 @@ gh pr diff <n>   # what it proposed; the thread records only what was discussed
 gh issue view <n> --json body,comments --jq '[.body, .comments[].body]'
 ```
 
-What you find governs: a PR closed on the **code** leaves the fix available to redo, while one closed on the **approach** means the semantics are still an open maintainer question — add findings to that thread rather than opening a second implementation of it. An open hit from someone else is work in flight, handled as in the recheck above.
+What you find governs: a PR closed on the **code** leaves the fix available to redo, while one closed on the **approach** means the semantics are still an open maintainer question — add findings to that thread rather than opening a second implementation of it.
 
 ## Creation allowance
 
