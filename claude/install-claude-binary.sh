@@ -22,6 +22,13 @@ sudo -u "$SANDBOX" env HOME="$AGENT_HOME" CLAUDE_VERSION="$CLAUDE_VERSION" \
   XDG_STATE_HOME="$AGENT_HOME/.local/state" \
   bash <<'EOF'
 set -euo pipefail
-curl -fsSL https://claude.ai/install.sh | bash -s -- "$CLAUDE_VERSION"
+# --retry alone skips connection resets (curl exit 35/56); --retry-all-errors
+# takes them too. The download goes to a file because curl cannot take back
+# bytes it already wrote to a pipe, so a retried partial transfer piped into
+# bash would run a truncated script followed by a second copy.
+installer=$(mktemp)
+trap 'rm -f "$installer"' EXIT
+curl -fsSL --retry 5 --retry-all-errors -o "$installer" https://claude.ai/install.sh
+bash "$installer" "$CLAUDE_VERSION"
 EOF
 sudo -u "$SANDBOX" "$AGENT_HOME/.local/bin/claude" --version
