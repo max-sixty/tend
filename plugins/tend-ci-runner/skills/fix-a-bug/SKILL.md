@@ -23,8 +23,6 @@ The gates every fix attempt clears, whichever workflow you are running.
 
 Generally, have a failing test before writing a fix. A passing attempt does not establish that an intermittent failure is resolved; compare the failing conditions and continue the investigation.
 
-A fix the report proposes is a candidate, not a decision, unless a maintainer of this repository chose it. Work out which parts of it the reproduced failure needs and which existing rules, helpers or code already cover the rest, and ship the part it needs. Name the proposed parts you left out in the PR body, for the maintainer to take or leave.
-
 **Only attempt a fix if all of these hold:**
 
 - Bug is clearly reproducible (usually, the test written above fails)
