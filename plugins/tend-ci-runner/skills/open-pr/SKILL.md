@@ -26,8 +26,10 @@ progress. Delegate independent repairs through issues when that lets a broader
 investigation or maintenance sweep progress in parallel, splitting them per
 **Grouping changes** below. Give the worker the evidence and diagnosis already
 established, and reuse an existing repair owner. An issue also preserves verification this session cannot perform, and a decision
-that alters a protected interface; for a decision, state the choice and the
-default you would take.
+that alters a protected interface where no default is defensible; state the
+choice and the option you lean toward. When the repository's instructions or
+the evidence settle the default, the decision is not open: make the change in a
+PR that states the trade-off, so a maintainer who disagrees can close it.
 
 This governs your own repo only; filing into another repo follows `/tend-ci-runner:act-in-other-repos`.
 
