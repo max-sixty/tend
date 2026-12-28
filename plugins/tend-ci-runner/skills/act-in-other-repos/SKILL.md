@@ -37,7 +37,6 @@ Whether filed direct or post-approval, compose the issue body per `/tend-ci-runn
 
 - Problem statement: what fires, where, under what conditions.
 - Evidence: run links; cost/duration if relevant.
-- Proposed fix with code snippets a maintainer would otherwise re-derive.
 
 ## Contributing on invitation
 
