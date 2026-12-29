@@ -315,6 +315,23 @@ def test_setup_steps_rendered(tmp_path: Path, merge: str) -> None:
             assert all("persist-credentials" not in step["with"] for step in checkouts)
 
 
+def test_full_history_checkouts_abort_stalled_fetches(tmp_path: Path) -> None:
+    """A fetch that stops sending bytes fails fast so checkout's retry runs."""
+    cfg = Config.load(_minimal_config(tmp_path))
+    for wf in generate_all(cfg):
+        jobs = yaml.safe_load(wf.content)["jobs"]
+        for job in jobs.values():
+            for step in job.get("steps", []):
+                if not str(step.get("uses", "")).startswith("actions/checkout@"):
+                    continue
+                if step.get("with", {}).get("fetch-depth") != 0:
+                    continue
+                assert step.get("env") == {
+                    "GIT_HTTP_LOW_SPEED_LIMIT": "1000",
+                    "GIT_HTTP_LOW_SPEED_TIME": "60",
+                }, wf.filename
+
+
 def _eyes_steps(steps: list[dict[str, object]]) -> list[dict[str, object]]:
     """The steps that put the eyes reaction on and take it off, in order."""
     return [s for s in steps if "runtime reaction " in str(s.get("run", ""))]
