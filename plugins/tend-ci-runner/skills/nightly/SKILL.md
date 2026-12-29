@@ -295,7 +295,7 @@ Group findings and size PRs and overflow issues per **Grouping changes** in `/te
 For each PR or issue:
 
 1. **Create a PR** — branch, fix and verify per `/tend-ci-runner:fix-a-bug`, commit, push per `/tend-ci-runner:push-commits`, create the PR per `/tend-ci-runner:open-pr`, then poll CI per `/tend-ci-runner:monitor-ci`. Complete the remaining work per **Complete the task before ending the turn** in `/tend-ci-runner:run-tend`; reviews arriving during verification follow `/tend-ci-runner:push-commits`. **Every bug fix must include a regression test that would have failed before the fix.** If a test is not feasible (e.g., pure documentation changes), note why in the PR description. When uncertain about the approach, explain the trade-offs in the description.
-2. **Create an issue** (per **Filing issues in this repo** in `/tend-ci-runner:open-pr`) — for overflow work this session could not finish, or for interface/design decisions and problems requiring investigation beyond what the survey can provide.
+2. **Create an issue** (per **Filing issues in this repo** in `/tend-ci-runner:open-pr`) — for overflow work this session could not finish, or for problems requiring investigation beyond what the survey can provide.
 
 ## Optional steps
 
