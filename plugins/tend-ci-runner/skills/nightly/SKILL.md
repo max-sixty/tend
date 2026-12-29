@@ -107,7 +107,7 @@ Read the project's instruction files before reviewing. Apply the review checklis
 
 ## Step 5: Reconcile open work
 
-The bot gets no event for its own writes, so work a bot session left open waits for this step: a CI cause whose session ended without a fix, a bot PR whose session stopped, a red default branch. Continue it and close what is resolved, working from the current state of the issues and PRs that hold it rather than by replaying a historical workflow payload. Divide the work per `/tend-ci-runner:review-runs`'s `references/parallel-maintenance.md`.
+The bot gets no event for its own writes, so work a bot session left open waits for this step: a CI cause whose session ended without a fix or a bot PR whose session stopped. Continue it and close what is resolved, working from the current state of the issues and PRs that hold it rather than by replaying a historical workflow payload. Divide the work per `/tend-ci-runner:review-runs`'s `references/parallel-maintenance.md`.
 
 ### Unfinished work
 
