@@ -198,12 +198,22 @@
    review want. The other callers pass the configured default branch.
    `if_condition` gates the step for notifications' empty-inbox path. No caller
    passes a pull request's own ref: `tend.runtime.shared.event_checkout` moves the
-   tree to the event's topology inside the sandbox. #}
+   tree to the event's topology inside the sandbox.
+
+   git sets no low-speed limit by default, so a transfer that stops sending
+   bytes without closing blocks until the server drops it, which can take an
+   hour. The env makes such a fetch fail within a minute, and checkout's own
+   retry then fetches again; a step `timeout-minutes` would fail the job
+   instead of retrying. #}
 {% macro checkout(cfg, ref=None, if_condition='') %}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 {% if if_condition %}
         if: <<if_condition>>
 {% endif %}
+        env:
+          # Abort a fetch under 1 KB/s for 60 s; checkout retries it.
+          GIT_HTTP_LOW_SPEED_LIMIT: "1000"
+          GIT_HTTP_LOW_SPEED_TIME: "60"
         with:
 {% if ref %}
           ref: <<ref>>
