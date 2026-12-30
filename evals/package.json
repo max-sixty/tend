@@ -17,6 +17,9 @@
     "engine.io-client": {
       "ws": "^8.23.0"
     },
-    "cross-spawn": "^7.1.1"
+    "cross-spawn": "^7.1.1",
+    "mongodb": {
+      "gcp-metadata": "^9.2.3"
+    }
   }
 }
