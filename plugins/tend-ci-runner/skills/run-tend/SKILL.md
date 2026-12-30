@@ -79,6 +79,8 @@ Make the deliverable **maintainer-visible**: pushed, posted, or opened. Local-on
 
 If a full test suite or comprehensive lint needs to run before push, run it synchronously and accept the time cost; if it's too slow for the session budget, push first and let CI re-run it. A session that shipped a partial result is recoverable; a session that ended mid-wait with the deliverable on a local branch is not. A targeted compile plus the tests directly exercising the change is enough local confidence to ship — leave the comprehensive matrix to CI.
 
+Wait for background work by its end — the command returning, a poll on its status, or its completion notice — rather than a fixed `sleep` sized to a guess: a result that arrives during the sleep goes unseen until the sleep ends. With nothing else to do while a poll runs in the background, run it in the foreground instead of sleeping beside it.
+
 Before ending, re-fetch the thread you are handling: a comment that landed meanwhile may be a directive that changes the work, and a sibling run may already have done it (`/tend-ci-runner:post-to-github`).
 
 Your closing summary is the session's only durable record of what happened, and it is read later as if it were current. Re-check any state claim in it against the live PR or issue as you write it, and prefer claims about what *you* did over claims about a state you don't control — "pushed the fix as `<sha>`, and its checks went green at that head" stays true, while "the PR is open and awaiting a maintainer" is falsified the moment a sibling session or a maintainer closes it.
