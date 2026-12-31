@@ -928,6 +928,23 @@ def test_setup_step_if_rejects_mixed_expression_wrappers(
         Config.load(path)
 
 
+def test_setup_parallel_step_if_is_checked(tmp_path: Path) -> None:
+    path = _write_config(
+        tmp_path,
+        dedent("""\
+        bot_name: my-bot
+        setup:
+          - parallel:
+              - run: echo a
+              - run: echo b
+                if: true
+    """),
+    )
+
+    with pytest.raises(ClickException, match=r"setup\[0\]\.parallel\[1\]: `if` must"):
+        Config.load(path)
+
+
 def test_setup_step_if_rejects_empty_expression_wrapper(tmp_path: Path) -> None:
     path = _write_config(
         tmp_path,

@@ -275,6 +275,23 @@ def _block_multiline(value: object) -> object:
     return value
 
 
+def _setup_step(step: dict, condition: str) -> dict:
+    """Order one setup step's fields and gate it on *condition*."""
+    fields = dict(step)
+    if condition and ("run" in fields or "uses" in fields):
+        own = fields.get("if")
+        fields["if"] = f"({condition}) && ({own})" if own else condition
+    if isinstance(fields.get("parallel"), list):
+        fields["parallel"] = [
+            _setup_step(inner, condition) if isinstance(inner, dict) else inner
+            for inner in fields["parallel"]
+        ]
+    ordered = {k: fields[k] for k in _STEP_FIELD_ORDER if k in fields}
+    for k, v in fields.items():
+        ordered.setdefault(k, v)
+    return {k: _block_multiline(v) for k, v in ordered.items()}
+
+
 def _setup_yaml(cfg: Config, condition: str = "") -> str:
     """Render setup steps as YAML at column 6.
 
@@ -284,21 +301,13 @@ def _setup_yaml(cfg: Config, condition: str = "") -> str:
     When *condition* is set, every `run` or `uses` step is gated on it. A
     step's own `if:` narrows that guard instead of replacing it. Both
     expressions are parenthesized because a workflow guard may contain `||`.
-    Step kinds that do no work themselves (`wait`, `wait-all`, `cancel`) stay
-    ungated: GitHub always runs them and rejects an `if:` on them.
+    GitHub rejects an `if:` on the other step kinds (`wait`, `wait-all`,
+    `cancel`, `parallel`), so they stay ungated; the steps inside a
+    `parallel` group are gated instead.
     """
     if not cfg.setup:
         return ""
-    steps = []
-    for step in cfg.setup:
-        fields = dict(step.fields)
-        if condition and ("run" in fields or "uses" in fields):
-            own = fields.get("if")
-            fields["if"] = f"({condition}) && ({own})" if own else condition
-        ordered = {k: fields[k] for k in _STEP_FIELD_ORDER if k in fields}
-        for k, v in fields.items():
-            ordered.setdefault(k, v)
-        steps.append({k: _block_multiline(v) for k, v in ordered.items()})
+    steps = [_setup_step(step.fields, condition) for step in cfg.setup]
     buf = io.StringIO()
     _YAML_BLOCK.dump(steps, buf)
     return "\n" + textwrap.indent(buf.getvalue().rstrip(), "    ") + "\n"

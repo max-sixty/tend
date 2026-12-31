@@ -644,6 +644,10 @@ def test_setup_wait_step_stays_ungated_in_guarded_workflows(tmp_path: Path) -> N
             background: true
             id: browsers
           - wait: browsers
+          - parallel:
+              - run: ./build-a.sh
+              - run: ./build-b.sh
+                if: ${{ runner.os == 'Linux' }}
     """)
     cfg = Config.load(_minimal_config(tmp_path, extra))
     workflows = {wf.filename: wf for wf in generate_all(cfg)}
@@ -653,6 +657,13 @@ def test_setup_wait_step_stays_ungated_in_guarded_workflows(tmp_path: Path) -> N
         assert {"wait": "browsers"} in steps, filename
         background = [s for s in steps if s.get("run") == "./install-browsers.sh"]
         assert background and all("if" in s for s in background), filename
+        # GitHub rejects `if:` on a `parallel` group; its steps carry the guard.
+        groups = [s for s in steps if "parallel" in s]
+        assert groups and all("if" not in g for g in groups), filename
+        for group in groups:
+            build_a, build_b = group["parallel"]
+            guard = build_a["if"]
+            assert build_b["if"] == f"({guard}) && (runner.os == 'Linux')", filename
 
 
 def test_empty_setup_no_blank_lines(tmp_path: Path) -> None:
