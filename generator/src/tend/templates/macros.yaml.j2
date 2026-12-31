@@ -204,7 +204,14 @@
    bytes without closing blocks until the server drops it, which can take an
    hour. The env makes such a fetch fail within a minute, and checkout's own
    retry then fetches again; a step `timeout-minutes` would fail the job
-   instead of retrying. #}
+   instead of retrying.
+
+   `filter: blob:none` keeps every commit and tree, so log, merge bases and
+   event_checkout's later fetches behave as with a full clone, while file
+   contents outside the checked-out tree download on first read. Through the
+   sandbox those reads go via the authenticating proxy; on the runner they reuse
+   the persisted checkout credentials, which yolo omits, so a runner-side setup
+   step that reads historical file contents of a private yolo repository fails. #}
 {% macro checkout(cfg, ref=None, if_condition='') %}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 {% if if_condition %}
@@ -219,6 +226,7 @@
           ref: <<ref>>
 {% endif %}
           fetch-depth: 0
+          filter: blob:none
           token: ${{ secrets.<<bot_token_secret>> }}<<'\n          persist-credentials: false' if cfg.merge == 'yolo' else ''>>
 {%- endmacro %}
 

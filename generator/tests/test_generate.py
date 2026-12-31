@@ -332,6 +332,20 @@ def test_full_history_checkouts_abort_stalled_fetches(tmp_path: Path) -> None:
                 }, wf.filename
 
 
+def test_full_history_checkouts_are_blobless(tmp_path: Path) -> None:
+    """Full-history checkouts skip historical blobs; commits and trees stay."""
+    cfg = Config.load(_minimal_config(tmp_path))
+    for wf in generate_all(cfg):
+        jobs = yaml.safe_load(wf.content)["jobs"]
+        for job in jobs.values():
+            for step in job.get("steps", []):
+                if not str(step.get("uses", "")).startswith("actions/checkout@"):
+                    continue
+                if step.get("with", {}).get("fetch-depth") != 0:
+                    continue
+                assert step["with"].get("filter") == "blob:none", wf.filename
+
+
 def _eyes_steps(steps: list[dict[str, object]]) -> list[dict[str, object]]:
     """The steps that put the eyes reaction on and take it off, in order."""
     return [s for s in steps if "runtime reaction " in str(s.get("run", ""))]

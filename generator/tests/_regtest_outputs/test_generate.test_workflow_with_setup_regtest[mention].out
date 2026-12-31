@@ -133,6 +133,7 @@ jobs:
           GIT_HTTP_LOW_SPEED_TIME: "60"
         with:
           fetch-depth: 0
+          filter: blob:none
           token: ${{ secrets.TEND_BOT_TOKEN }}
 
       - uses: astral-sh/setup-uv@v6

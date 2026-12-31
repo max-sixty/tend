@@ -119,6 +119,7 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
+          filter: blob:none
           token: ${{ secrets.TEND_BOT_TOKEN }}
           persist-credentials: false
       - uses: max-sixty/tend/claude@X.Y.Z
@@ -185,6 +186,7 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
+          filter: blob:none
           token: ${{ secrets.TEND_BOT_TOKEN }}
           persist-credentials: false
 
