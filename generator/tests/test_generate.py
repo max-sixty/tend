@@ -631,16 +631,6 @@ def test_setup_step_passes_through_other_fields(tmp_path: Path) -> None:
     assert {"wait": "browsers"} in triage_steps
 
 
-def test_setup_step_env_must_be_table(tmp_path: Path) -> None:
-    extra = dedent("""\
-        setup:
-          - run: echo hi
-            env: "not a mapping"
-    """)
-    with pytest.raises(click.ClickException, match="`env` must be a mapping"):
-        Config.load(_minimal_config(tmp_path, extra))
-
-
 def test_empty_setup_no_blank_lines(tmp_path: Path) -> None:
     cfg = Config.load(_minimal_config(tmp_path))
     for wf in generate_all(cfg):

@@ -98,8 +98,6 @@ REMOVED_SECRETS_KEYS = {
 }
 _GITHUB_USERNAME = re.compile(r"^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?$")
 
-DICT_STEP_FIELDS = {"with", "env"}
-
 
 @dataclass
 class SetupStep:
@@ -397,22 +395,11 @@ class Config:
                     "setup entries, or move the YAML into a local "
                     "composite action and reference it with `uses`."
                 )
-            # Other step keys pass through unchecked: GitHub validates the
-            # rendered workflow and adds step fields and step kinds (`wait`,
-            # `wait-all`, `cancel`, ... carry neither `uses` nor `run`) faster
-            # than a list here would track them. Only what Tend's rendering
-            # relies on is checked.
-            if "uses" in entry and "run" in entry:
-                raise click.ClickException(
-                    f"setup[{i}] cannot have both `uses` and `run`"
-                )
-            if "with" in entry and "run" in entry:
-                raise click.ClickException(
-                    f"setup[{i}]: `with` is only valid for action steps"
-                )
-            for k in DICT_STEP_FIELDS:
-                if k in entry and not isinstance(entry[k], dict):
-                    raise click.ClickException(f"setup[{i}]: `{k}` must be a mapping")
+            # Every other key passes through unchecked: GitHub validates the
+            # rendered step (a step with both `uses` and `run`, `with` on a
+            # `run` step, a non-mapping `env`) and adds step fields and step
+            # kinds faster than a list here would track them. Only the `if:`
+            # the notification guard composes with is checked.
             if "if" in entry:
                 condition = entry["if"]
                 if not isinstance(condition, str) or not condition.strip():

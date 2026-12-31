@@ -154,10 +154,9 @@ bot_name: my-project-bot
 # Build tools, caches, and environment variables that run before the agent in
 # every workflow. A `setup:` entry is a GitHub Actions step, with any step
 # fields (`uses` or `run`, `name`, `id`, `if`, `with`, `env`, `shell`,
-# `background`, `wait`, ...). Tend checks only that an entry doesn't carry both
-# `uses` and `run`, that `with` and `env` are mappings, and the `if:` form
-# described below; it passes every other key through, and GitHub validates the
-# rendered step.
+# `background`, `wait`, ...). Tend checks only the `if:` form described below;
+# it passes every other key through, and GitHub validates the rendered step
+# when it loads the workflow.
 #
 # A `background: true` step can still be running when the agent starts. The
 # agent sees the runner's home through an overlay mounted at that point, and
