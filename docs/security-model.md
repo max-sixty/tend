@@ -314,20 +314,24 @@ a workflow fires. In restricted mode, a workflow reachable only by updating
 a gated ref (`push: tags:` for release, `push: branches: [main]` for continuous
 deploy) needs an admin action and runs code fixed by that ref. In yolo, a
 default-branch push follows a bot merge and may run with generic credentials;
-tag pushes still need an admin action. `schedule`, `workflow_run`,
-`deployment` and an input-free `workflow_dispatch` cannot give the bot
-control of a run's payload beyond the code on its ref.
+tag pushes still need an admin action. `schedule`, `workflow_run` and an
+input-free `workflow_dispatch` cannot give the bot control of a run's payload
+beyond the code on its ref.
 
-Three triggers let the bot supply a run's payload without landing code through
+Four triggers let the bot supply a run's payload without landing code through
 the merge gate, even when the ref policy admits only protected refs:
 `release: published` (creating a release against an existing tag takes no
 tag operation, and the release's body and assets are the bot's own),
-`repository_dispatch` (`client_payload` wholesale), and a
+`repository_dispatch` (`client_payload` wholesale), `deployment` (its
+creator picks any existing ref and writes its `payload`), and a
 `workflow_dispatch` carrying inputs. A ref policy admitting only
 bot-inaccessible refs cannot gate these; only a required reviewer can. Even
 when a yolo policy admits the default branch, a fixed workflow can pass the
 event payload to a credential-bearing step without running bot-merged code.
-Such a workflow puts its secrets in an environment behind a required reviewer. `tend check` names the ref-fixed triggers rather than these, so any trigger outside that set — including one GitHub adds later — counts as steerable until classified.
+Such a workflow puts its secrets in an environment behind a required reviewer.
+`tend check` names the ref-fixed triggers rather than these, so any trigger
+outside that set — including one GitHub adds later — counts as steerable until
+classified.
 The sweep verifies any such environment,
 keyed on the credential rather than the name, with the bot excluded from
 the reviewer list since a bot that can approve its own run makes the wait

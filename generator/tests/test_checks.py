@@ -4256,6 +4256,21 @@ def test_credential_environments_unclassified_trigger_counts_as_steerable() -> N
     assert "`some_future_event`" in result.message
 
 
+def test_credential_environments_deployment_is_steerable() -> None:
+    """A write-access actor creates a deployment against any existing ref with
+    a `payload` of its own, as it supplies `client_payload` to a dispatch."""
+    result = _credential_check(
+        {"pypi": (["PYPI_TOKEN"], _CUSTOM_POLICY, "branch main")},
+        workflows={
+            "deploy.yaml": (
+                "on: deployment\njobs:\n  publish:\n    environment: pypi\n"
+            )
+        },
+    )
+    assert result.passed is False
+    assert "`deployment`" in result.message
+
+
 def test_credential_environments_callable_workflow_takes_its_callers_triggers() -> None:
     """`workflow_call` is not itself a way in: a callee reached only from a
     ref-fixed caller is gated by the ref policy like the caller."""

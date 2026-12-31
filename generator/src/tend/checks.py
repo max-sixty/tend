@@ -101,7 +101,8 @@ BYPASS_ACTOR_TYPES_ABOVE_BOT = frozenset({"OrganizationAdmin", "EnterpriseOwner"
 # against an *existing* tag takes no tag operation, so a tag ruleset does not
 # stop it, and its body and assets are the actor's own; `repository_dispatch`
 # takes `client_payload` wholesale — and the conservative answer for any
-# trigger GitHub adds or tend has not classified. Naming the safe set rather
+# trigger GitHub adds or tend has not classified. `deployment` is not
+# ref-fixed: its creator picks any existing ref and writes its `payload`. Naming the safe set rather
 # than the dangerous one makes a stale list fail closed, to a finding
 # `checks.accepted` can clear, instead of passing silently.
 #
@@ -111,7 +112,6 @@ BYPASS_ACTOR_TYPES_ABOVE_BOT = frozenset({"OrganizationAdmin", "EnterpriseOwner"
 REF_FIXED_TRIGGERS = frozenset(
     {
         "create",
-        "deployment",
         "pull_request",
         "push",
         "schedule",
