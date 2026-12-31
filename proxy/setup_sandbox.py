@@ -195,6 +195,9 @@ def write_agent_environment(
 def ensure_sandbox_user() -> None:
     exists = command(["id", SANDBOX], check=False, capture=True).returncode == 0
     if not exists:
+        # The runner's log timestamps this line, separating interpreter startup
+        # and `id` from `sudo useradd`, whose duration varies between runs.
+        log(f"creating user {SANDBOX}")
         sudo(
             "useradd",
             "-m",
