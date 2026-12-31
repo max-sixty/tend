@@ -60,7 +60,9 @@ Re-check head and state before expensive verification and before pushing per
 **Re-check the head SHA before the expensive verify, not just before the push**
 in `/tend-ci-runner:push-commits`. Preserve any sibling's commits. A review that
 arrives while this run works remains with its reviewer per
-**Reviews arriving during verification** in `/tend-ci-runner:push-commits`.
+**Reviews arriving during verification** in `/tend-ci-runner:push-commits`,
+and a comment remains with the `tend-mention` session it starts per
+**Comments arriving on a bot PR you are working on** in `/tend-ci-runner:push-commits`.
 
 ## CI and landing
 
