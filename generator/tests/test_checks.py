@@ -4241,6 +4241,64 @@ def test_credential_environments_input_free_dispatch_is_not_steerable() -> None:
     assert result.passed is True
 
 
+def test_credential_environments_unclassified_trigger_counts_as_steerable() -> None:
+    """Tend names the ref-fixed triggers, so one it has never heard of — a
+    trigger GitHub adds later — fails closed rather than passing silently."""
+    result = _credential_check(
+        {"pypi": (["PYPI_TOKEN"], _CUSTOM_POLICY, "branch main")},
+        workflows={
+            "release.yaml": (
+                "on:\n  some_future_event:\njobs:\n  publish:\n    environment: pypi\n"
+            )
+        },
+    )
+    assert result.passed is False
+    assert "`some_future_event`" in result.message
+
+
+def test_credential_environments_callable_workflow_takes_its_callers_triggers() -> None:
+    """`workflow_call` is not itself a way in: a callee reached only from a
+    ref-fixed caller is gated by the ref policy like the caller."""
+    result = _credential_check(
+        {"pypi": (["PYPI_TOKEN"], _CUSTOM_POLICY, "branch main")},
+        workflows={
+            "caller.yaml": (
+                "on:\n  push:\n    branches: [main]\n"
+                "jobs:\n  call:\n    uses: ./.github/workflows/publish.yaml\n"
+            ),
+            "publish.yaml": (
+                "on: workflow_call\njobs:\n  publish:\n    environment: pypi\n"
+            ),
+        },
+    )
+    assert result.passed is True
+
+
+def test_credential_environments_unknown_reviewer_type_is_unresolved() -> None:
+    """A reviewer type other than User or Team names a principal whose relation
+    to the bot tend cannot read, so it does not count as a gate — and an entry
+    without a login no longer crashes the check."""
+    gate = {
+        "protection_rules": [
+            {
+                "type": "required_reviewers",
+                "reviewers": [{"type": "SomeFutureType", "reviewer": {"id": 7}}],
+            }
+        ]
+    }
+    result = _credential_check(
+        {"pypi": (["PYPI_TOKEN"], gate, "")},
+        workflows={
+            "release.yaml": (
+                "on:\n  release:\n    types: [published]\n"
+                "jobs:\n  publish:\n    environment: pypi\n"
+            )
+        },
+    )
+    assert result.passed is False
+    assert "SomeFutureType" in result.message
+
+
 def test_credential_environments_dispatch_with_inputs_is_steerable() -> None:
     result = _credential_check(
         {"pypi": (["PYPI_TOKEN"], _CUSTOM_POLICY, "branch main")},

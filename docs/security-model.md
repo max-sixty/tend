@@ -327,7 +327,7 @@ tag operation, and the release's body and assets are the bot's own),
 bot-inaccessible refs cannot gate these; only a required reviewer can. Even
 when a yolo policy admits the default branch, a fixed workflow can pass the
 event payload to a credential-bearing step without running bot-merged code.
-Such a workflow puts its secrets in an environment behind a required reviewer.
+Such a workflow puts its secrets in an environment behind a required reviewer. `tend check` names the ref-fixed triggers rather than these, so any trigger outside that set — including one GitHub adds later — counts as steerable until classified.
 The sweep verifies any such environment,
 keyed on the credential rather than the name, with the bot excluded from
 the reviewer list since a bot that can approve its own run makes the wait
