@@ -38,6 +38,10 @@ case "$*" in
     file="$RUNS_DIR/$status.json"
     [ -f "$file" ] && emit "$(cat "$file")" || emit '{"workflow_runs": []}'
     ;;
+  *"/actions/runs?per_page="*)
+    file="$RUNS_DIR/recent.json"
+    [ -f "$file" ] && emit "$(cat "$file")" || emit '{"workflow_runs": []}'
+    ;;
   "api graphql --input -")
     body=$(cat)
     [ "$(jq '.variables.ids | length' <<<"$body")" -le 100 ] || exit 1
@@ -146,6 +150,23 @@ def test_every_non_terminal_status_is_queried(env: dict[str, str]) -> None:
     calls = Path(env["GH_CALLS"]).read_text()
     for status in ("queued", "in_progress", "waiting", "requested", "pending"):
         assert f"status={status}&" in calls
+
+
+def test_a_recent_run_in_an_unknown_status_is_a_subject_candidate(
+    env: dict[str, str],
+) -> None:
+    """A non-terminal status GitHub adds later answers no `status=` query.
+
+    The newest page, read unfiltered, still reports the run, and anything not
+    `completed` there counts as active; a finished run on that page does not.
+    """
+    _stage(
+        env,
+        "recent",
+        _run(120, "tend-mention", "deferred"),
+        _run(121, "tend-review", "completed"),
+    )
+    assert [run["id"] for run in _subject_runs(env)] == [120]
 
 
 def test_a_run_named_for_its_subject_keeps_its_workflow_identity(
@@ -490,7 +511,8 @@ def test_batch_ownership_reads_every_run_and_job_page(
     expected = [201] if status == "QUEUED" else []
     assert [run["id"] for run in _subject_runs(env)] == expected
     calls = Path(env["GH_CALLS"]).read_text().splitlines()
-    listings = [call for call in calls if "/actions/runs" in call]
+    listings = [call for call in calls if "/actions/runs?status=" in call]
+    assert listings
     assert all("--paginate" in call and "--slurp" in call for call in listings)
 
 

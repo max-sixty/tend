@@ -30,6 +30,7 @@ case "$*" in
     file="$RUNS_DIR/$status.json"
     [ -f "$file" ] && emit "$(cat "$file")" || emit '{"workflow_runs": []}'
     ;;
+  *"/actions/runs?per_page="*) emit '{"workflow_runs": []}' ;;
   "api graphql --input -")
     body=$(cat)
     emit "$(printf '%s' "$body" | jq -c '

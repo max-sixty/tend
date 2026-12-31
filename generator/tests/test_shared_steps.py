@@ -66,6 +66,10 @@ case "$1:$2" in
       emit "$(printf '%s\n' "$pages" | jq -c '.[] | [.]')"
     fi
     ;;
+  api:repos/*/actions/runs\?per_page=*)
+    [ -z "${FAIL_RUNS:-}" ] || exit 1
+    emit "$(jq -c '{workflow_runs: .}' "$RUNS_JSON")"
+    ;;
   api:repos/*/subscription)
     [ -z "${FAIL_SUBSCRIPTION_WRITE:-}" ] || exit 1
     echo "put" >> "$SUBSCRIPTION_WRITES"

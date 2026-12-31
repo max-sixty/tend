@@ -14,7 +14,10 @@ from typing import Any
 from tend.runtime.shared import _common
 
 # One server-side filter per red conclusion, to reach past a busy repo's green
-# runs. `cancelled` is left out: concurrency cancels dominate it.
+# runs. `cancelled` is left out: concurrency cancels dominate it. The filter
+# takes one named value per request, so unlike the report and enrichment
+# scripts this list cannot name the passing set instead; a red conclusion GitHub
+# adds later is missed here until it is listed.
 RED_CONCLUSIONS = ("failure", "startup_failure", "timed_out")
 
 # One page per listing, unpaginated. A listing that fills its page is truncated,

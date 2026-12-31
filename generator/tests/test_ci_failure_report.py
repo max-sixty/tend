@@ -277,3 +277,17 @@ def test_unlabelled_issues_and_pull_requests_are_not_reports(
     assert len(_open_reports(github)) == 1
     assert len(github.issues) == 2
     assert github.comments == []
+
+
+def test_a_conclusion_github_adds_later_reads_as_a_failure(
+    github: FakeGitHub,
+) -> None:
+    """Only the non-verdicts are named, so an unknown conclusion files a report
+    and supersedes an older run instead of going unseen."""
+    _finish(github, _run(100, "brand_new_failure"))
+    [filed] = _open_reports(github)
+    assert "actions/runs/100" in filed["body"]
+
+    github.runs.append(_run(102, "brand_new_failure"))
+    _finish(github, _run(101, "success"))
+    assert github.issues[filed["number"]]["state"] == "open"

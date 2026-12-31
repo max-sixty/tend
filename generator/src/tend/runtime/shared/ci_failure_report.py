@@ -47,10 +47,12 @@ from tend.runtime.shared import _common
 LABEL = "tend-ci-failure"
 LABEL_DESCRIPTION = "A watched CI workflow is failing; Tend tracks its causes here"
 LABEL_COLOR = "b60205"
-# The verdicts that say something about the lane. The generated job's `if:`
-# admits only these, so a cancelled run never takes the lane's pending slot
-# from a verdict; everything but `success` reaching here is a failure.
-VERDICTS = ("success", "failure", "timed_out", "startup_failure")
+# The conclusions that say nothing about the lane. The generated job's `if:`
+# turns these away, so a cancelled run never takes the lane's pending slot from
+# a verdict. Every other conclusion is a verdict, and everything but `success`
+# is a failure: naming the non-verdicts rather than the failures means a
+# conclusion GitHub adds later files a report instead of going unseen.
+NOT_VERDICTS = ("cancelled", "skipped", "neutral", "action_required", "stale")
 # How far back the reporter reads the lane's runs. A lane finishing more runs
 # than this while this one waited for its job is a lane whose newest run reports
 # itself.
@@ -88,7 +90,7 @@ def lane_verdicts(repo: str, run: dict[str, Any]) -> list[dict[str, Any]]:
     return [
         other
         for other in listing["workflow_runs"]
-        if other.get("conclusion") in VERDICTS
+        if other.get("conclusion") and other["conclusion"] not in NOT_VERDICTS
     ]
 
 

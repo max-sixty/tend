@@ -21,7 +21,15 @@ from tend.runtime.shared import _common
 # Every run status the Actions API accepts that is not `completed`. The API
 # takes one status per request and answers an unknown one with an empty list
 # rather than an error, so this list is pinned by tests instead of by a 400.
+# Each filtered listing reaches back past any number of finished runs, which
+# the newest page alone cannot, so a run queued for hours is still found.
 ACTIVE_STATUSES = ("queued", "in_progress", "waiting", "requested", "pending")
+
+# The newest runs, read unfiltered, with every one not `completed` kept. This
+# covers a non-terminal status GitHub adds after the list above was written:
+# the filtered listings would miss it, and a run that started this recently is
+# the one most likely to still be holding its subject.
+RECENT_RUNS = 100
 
 # Dedicated workflows only, by workflow file: a run's `name` is its `run-name`
 # where the workflow sets one. The poll itself is `tend-notifications`,
@@ -144,7 +152,11 @@ def subject_runs(
 
 
 def fetch_active_runs(repo: str) -> list[dict[str, Any]]:
-    """Fetch every page per non-terminal status, including long-queued batches."""
+    """Fetch every page per non-terminal status, including long-queued batches.
+
+    Adds the newest page of runs in any status but `completed`, so a status
+    missing from :data:`ACTIVE_STATUSES` still reads as active.
+    """
     runs: dict[int, dict[str, Any]] = {}
     for status in ACTIVE_STATUSES:
         for page in _common.gh_pages(
@@ -152,6 +164,10 @@ def fetch_active_runs(repo: str) -> list[dict[str, Any]]:
         ):
             for run in page["workflow_runs"]:
                 runs.setdefault(int(run["id"]), run)
+    recent = _common.gh_json("api", f"repos/{repo}/actions/runs?per_page={RECENT_RUNS}")
+    for run in recent["workflow_runs"]:
+        if run.get("status") != "completed":
+            runs.setdefault(int(run["id"]), run)
     return list(runs.values())
 
 

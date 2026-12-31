@@ -1147,20 +1147,24 @@ def test_ci_failures_custom_branches(tmp_path: Path) -> None:
 
 
 def test_ci_failures_admits_exactly_the_reports_verdicts(tmp_path: Path) -> None:
-    """The job's `if:` and the report script name the same verdicts.
+    """The job's `if:` and the report script turn away the same conclusions.
 
-    A conclusion the `if:` admits but the script doesn't count would read as a
-    failure; one the script counts but the `if:` skips would never reach it.
+    A conclusion the `if:` admits but the script doesn't count would never
+    supersede an older run; one the script counts but the `if:` skips would
+    never reach it.
     """
     cfg = Config.load(_minimal_config(tmp_path, _extra_for("ci-failures")))
     generated = next(
         wf for wf in generate_all(cfg) if wf.filename == "tend-ci-failures.yaml"
     )
     condition = yaml.safe_load(generated.content)["jobs"]["report"]["if"]
-    admitted = re.findall(
-        r"github\.event\.workflow_run\.conclusion == '(\w+)'", condition
+    refused = re.findall(
+        r"github\.event\.workflow_run\.conclusion != '(\w+)'", condition
     )
-    assert admitted == list(ci_failure_report.VERDICTS)
+    assert refused == list(ci_failure_report.NOT_VERDICTS)
+    # A run with no conclusion yet is no verdict either.
+    assert "&& github.event.workflow_run.conclusion &&" in condition
+    assert "conclusion ==" not in condition
     assert condition.startswith(f"{TEND_ENABLED_CONDITION} && ")
 
 
@@ -1853,7 +1857,7 @@ def test_fork_guard_omitted_when_repo_owner_empty(tmp_path: Path) -> None:
     # ci-failures' conclusion check must survive even without the guard.
     condition = workflows["tend-ci-failures.yaml"]["jobs"]["report"]["if"]
     assert condition.startswith(f"{TEND_ENABLED_CONDITION} && ")
-    assert "github.event.workflow_run.conclusion == 'failure'" in condition
+    assert "github.event.workflow_run.conclusion != 'cancelled'" in condition
 
 
 @pytest.mark.parametrize(

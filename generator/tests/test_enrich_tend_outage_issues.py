@@ -581,6 +581,30 @@ def test_a_cancelled_run_is_still_enriched(env: dict[str, str]) -> None:
     assert f"<!-- enriched-run:{RUN_ID} -->" in body
 
 
+def test_a_conclusion_github_adds_later_is_enriched(env: dict[str, str]) -> None:
+    # Only the passing conclusions are named, so a run whose jobs carry one
+    # GitHub added later reads as failed rather than as a green baseline.
+    _jobs_for(
+        env,
+        RUN_ID,
+        {
+            "jobs": [
+                {
+                    "id": int(JOB_ID),
+                    "name": "tests",
+                    "conclusion": "brand_new_failure",
+                    "run_attempt": 1,
+                }
+            ]
+        },
+    )
+
+    body = _run(env)
+
+    assert f"### [Run {RUN_ID}]" in body
+    assert f"<!-- enriched-run:{RUN_ID} -->" in body
+
+
 def test_a_fail_fast_matrix_reports_only_the_job_that_failed(
     env: dict[str, str],
 ) -> None:

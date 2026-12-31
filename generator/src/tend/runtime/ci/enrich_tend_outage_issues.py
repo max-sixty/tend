@@ -29,12 +29,21 @@ MAX_BATCH_BYTES = 30_000
 TRUNCATED_BATCH = "_Truncated; the remaining runs are enriched by a later batch._"
 OMITTED_JOBS = "_Remaining failed jobs omitted._"
 
-# Job conclusions that mean the attempt did not pass. ``failure_details`` reads
-# their absence as a run that never failed, so every unsuccessful one has to be
-# listed, cancelled included. A conclusion
-# still absent (``None``) is deliberately not here — an attempt that has not
-# finished is left unmarked so a later nightly enriches it.
-UNSUCCESSFUL = frozenset({"failure", "cancelled", "timed_out"})
+# Job conclusions that are not an unsuccessful attempt. ``failure_details``
+# reads a run with no unsuccessful job as one that never failed, so the set
+# names what passed rather than what failed: a conclusion GitHub adds later then
+# counts as unsuccessful instead of hiding a failed run.
+NOT_UNSUCCESSFUL = frozenset({"success", "neutral", "skipped", "action_required"})
+
+
+def unsuccessful(job: dict[str, Any]) -> bool:
+    """Whether *job* finished without passing, cancelled and timed out included.
+
+    A conclusion still absent (``None``) is not: an attempt that has not
+    finished is left unmarked so a later nightly enriches it.
+    """
+    conclusion = job.get("conclusion")
+    return conclusion is not None and conclusion not in NOT_UNSUCCESSFUL
 
 
 def pending_run_ids(issue: dict[str, Any]) -> list[str]:
@@ -135,9 +144,7 @@ def annotation_details(repo: str, jobs: list[dict[str, Any]]) -> list[str]:
     cancelled siblings — is never the one dropped.
     """
     failed = [job for job in jobs if job.get("conclusion") == "failure"]
-    candidates = failed or [
-        job for job in jobs if job.get("conclusion") in UNSUCCESSFUL
-    ]
+    candidates = failed or [job for job in jobs if unsuccessful(job)]
     label_attempt = len({job.get("run_attempt") or 1 for job in jobs}) > 1
     details: list[str] = []
     seen: set[str] = set()
@@ -220,7 +227,7 @@ def failure_details(repo: str, run_id: str) -> list[str] | None:
     for a later nightly rather than being marked.
     """
     jobs = run_jobs(repo, run_id)
-    if jobs and not any(job.get("conclusion") in UNSUCCESSFUL for job in jobs):
+    if jobs and not any(unsuccessful(job) for job in jobs):
         return None
     return annotation_details(repo, jobs) or log_details(
         repo, run_id, failed_attempt(jobs)
