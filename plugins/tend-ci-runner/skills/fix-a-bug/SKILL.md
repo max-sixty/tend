@@ -18,8 +18,9 @@ The gates every fix attempt clears, whichever workflow you are running.
 
 1. **Understand the report** — What command was run? What was expected? What actually happened?
 2. **Find relevant code** — Search the codebase for the functionality described.
-3. **Write a failing test** — Add a regression test that demonstrates the bug, following the repository's test organization.
-4. **Run the test** to confirm it fails. Use the test commands from the project's instruction files.
+3. **Check why it behaves this way** — Read the doc comment on the code you would change, and the commits and pull requests that introduced its lines (`git log -L <start>,<end>:<file>`). Where they record the current behavior as intended, the report proposes changing that decision rather than reporting a defect: cite it, and change the behavior only where the report shows a case the decision didn't weigh; otherwise changing it is a product decision for a maintainer (**Retain engineering ownership**).
+4. **Write a failing test** — Add a regression test that demonstrates the bug, following the repository's test organization.
+5. **Run the test** to confirm it fails. Use the test commands from the project's instruction files.
 
 Generally, have a failing test before writing a fix. A passing attempt does not establish that an intermittent failure is resolved; compare the failing conditions and continue the investigation.
 
