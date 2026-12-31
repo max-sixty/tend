@@ -385,6 +385,25 @@ def _api_flow(path: str, *, method: str = "POST", body: dict | None = None):
 
 
 @pytest.mark.parametrize(
+    ("field", "body", "expected"),
+    [
+        (
+            "convertProjectV2DraftIssueItemToIssue",
+            '{itemId:"PVTI_1", repositoryId:"R_1"}',
+            {"repository_id": "R_1"},
+        ),
+        ("revertPullRequest", '{pullRequestId:"PR_1"}', {"pull_request_id": "PR_1"}),
+    ],
+)
+def test_other_creating_mutations_need_admission(
+    field: str, body: str, expected: dict
+) -> None:
+    query = f"mutation {{ {field}(input:{body}) {{ clientMutationId }} }}"
+    flow = _api_flow("/graphql", body={"query": query})
+    assert _creation(flow.request) == expected
+
+
+@pytest.mark.parametrize(
     ("query", "variables", "operation", "expected"),
     [
         (

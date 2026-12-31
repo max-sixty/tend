@@ -249,6 +249,39 @@ def test_rest_and_graphql_share_the_job_repository_scope(
     assert bool(gh.called(*_activity())) is read
 
 
+@pytest.mark.parametrize("repository", ["R_current", "R_other"])
+def test_a_revert_is_scoped_to_the_reverted_pull_requests_repository(
+    gh: FakeGh, repository: str
+) -> None:
+    gh.respond(
+        "api",
+        "graphql",
+        "-f",
+        f"query={limiter._PULL_REQUEST_REPOSITORY}",
+        "-f",
+        "id=PR_1",
+        with_={"data": {"node": {"repository": {"id": repository}}}},
+    )
+    _history(gh, _rows(30))
+    read = repository == "R_current"
+    assert limiter.admit({"pull_request_id": "PR_1"})["allowed"] is not read
+    assert bool(gh.called(*_activity())) is read
+
+
+def test_a_revert_of_an_unresolvable_node_cannot_admit(gh: FakeGh) -> None:
+    gh.respond(
+        "api",
+        "graphql",
+        "-f",
+        f"query={limiter._PULL_REQUEST_REPOSITORY}",
+        "-f",
+        "id=I_1",
+        with_={"data": {"node": {}}},
+    )
+    with pytest.raises(KeyError):
+        limiter.admit({"pull_request_id": "I_1"})
+
+
 @pytest.mark.parametrize(
     "response", [1, {}, [[{"node_id": None, "created_at": NOW.isoformat()}]]]
 )

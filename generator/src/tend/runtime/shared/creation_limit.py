@@ -49,6 +49,9 @@ BASELINE_DAYS = 7
 DAY = timedelta(days=1)
 JITTER = 30
 _STAMP = "%Y-%m-%dT%H:%M:%SZ"
+_PULL_REQUEST_REPOSITORY = (
+    "query($id: ID!) { node(id: $id) { ... on PullRequest { repository { id } } } }"
+)
 
 PAUSE_BODY = f"""\
 The bot has created more issues and pull requests in the past 24 hours than \
@@ -134,6 +137,18 @@ def admit(request: dict[str, Any]) -> dict[str, Any]:
     if "repository_id" in request:
         current_id = _common.gh_json("api", f"repos/{repo}")["node_id"]
         in_scope = request["repository_id"] == current_id
+    elif "pull_request_id" in request:
+        # A revert opens in the reverted pull request's repository.
+        current_id = _common.gh_json("api", f"repos/{repo}")["node_id"]
+        node = _common.gh_json(
+            "api",
+            "graphql",
+            "-f",
+            f"query={_PULL_REQUEST_REPOSITORY}",
+            "-f",
+            f"id={request['pull_request_id']}",
+        )["data"]["node"]
+        in_scope = node["repository"]["id"] == current_id
     else:
         in_scope = request["repository"].casefold() == repo.casefold()
     if not in_scope:

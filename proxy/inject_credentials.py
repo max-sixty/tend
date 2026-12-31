@@ -84,6 +84,18 @@ TOKEN_HOSTS = frozenset(
 )
 ANTHROPIC_HOSTS = frozenset({"api.anthropic.com"})
 
+# Every GraphQL mutation GitHub's schema documents as creating an issue or pull
+# request, mapped to the input field naming where it lands and the admission
+# request key that carries it. `revertPullRequest` names no repository: the
+# revert opens in the reverted pull request's own. A mutation GitHub adds later
+# passes uncounted until it is listed here.
+CREATING_MUTATIONS = {
+    "createIssue": ("repositoryId", "repository_id"),
+    "createPullRequest": ("repositoryId", "repository_id"),
+    "convertProjectV2DraftIssueItemToIssue": ("repositoryId", "repository_id"),
+    "revertPullRequest": ("pullRequestId", "pull_request_id"),
+}
+
 
 def _creation(request: http.Request) -> dict[str, str] | None:
     """Select the creation the request actually executes, independent of aliases.
@@ -158,7 +170,7 @@ def _creation(request: http.Request) -> dict[str, str] | None:
     creations = {
         (field.alias or field.name).value: field
         for field in fields(operation.selection_set)
-        if field.name.value in {"createIssue", "createPullRequest"}
+        if field.name.value in CREATING_MUTATIONS
     }
     if not creations:
         return None
@@ -166,10 +178,11 @@ def _creation(request: http.Request) -> dict[str, str] | None:
         raise ValueError("Create one issue or pull request per GraphQL operation.")
     field = next(iter(creations.values()))
     input_node = next(arg.value for arg in field.arguments if arg.name.value == "input")
-    repository_id = value_from_ast_untyped(input_node, variables)["repositoryId"]
-    if not isinstance(repository_id, str) or not repository_id:
-        raise ValueError("Creation requires a repositoryId.")
-    return {"repository_id": repository_id}
+    input_field, key = CREATING_MUTATIONS[field.name.value]
+    target = value_from_ast_untyped(input_node, variables)[input_field]
+    if not isinstance(target, str) or not target:
+        raise ValueError(f"Creation requires a {input_field}.")
+    return {key: target}
 
 
 def _refuse(flow: http.HTTPFlow, status: int, message: str) -> None:
