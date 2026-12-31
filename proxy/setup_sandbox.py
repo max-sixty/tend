@@ -16,6 +16,7 @@ import re
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -195,16 +196,21 @@ def write_agent_environment(
 def ensure_sandbox_user() -> None:
     exists = command(["id", SANDBOX], check=False, capture=True).returncode == 0
     if not exists:
-        # The runner's log timestamps this line, separating interpreter startup
-        # and `id` from `sudo useradd`, whose duration varies between runs.
         log(f"creating user {SANDBOX}")
-        sudo(
-            "useradd",
-            "-m",
-            "-s",
-            "/bin/bash",
-            SANDBOX,
-        )
+        # An empty skeleton: hosted runner images seed /etc/skel with
+        # toolchains (~800 MB of .rustup, .dotnet, .cargo, .nvm), and copying
+        # them from a cold disk takes 20-30 s. Nothing reads the copy: the
+        # agent's HOME is the job's home, through the view.
+        with tempfile.TemporaryDirectory() as skeleton:
+            sudo(
+                "useradd",
+                "-m",
+                "-k",
+                skeleton,
+                "-s",
+                "/bin/bash",
+                SANDBOX,
+            )
     uid = command(["id", "-u", SANDBOX], capture=True).stdout.strip()
     log(f"user {SANDBOX} uid={uid}")
 

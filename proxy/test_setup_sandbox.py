@@ -243,3 +243,27 @@ def test_a_credential_left_in_place_fails_setup(
     _sudo_as_runner(monkeypatch)
 
     assert not setup_sandbox.strip_checkout_credentials(paths)
+
+
+def test_the_sandbox_user_is_created_from_an_empty_skeleton(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Hosted images seed /etc/skel with toolchains; copying them costs 20-30 s."""
+    created: list[tuple[str, ...]] = []
+    skeleton_contents: list[list[Path]] = []
+
+    def command(argv: list[str], **_: object) -> object:
+        return type("Done", (), {"returncode": 0 if created else 1, "stdout": "1002"})
+
+    def sudo(*args: str, **_: object) -> None:
+        created.append(args)
+        skeleton = Path(args[args.index("-k") + 1])
+        skeleton_contents.append(list(skeleton.iterdir()))
+
+    monkeypatch.setattr(setup_sandbox, "command", command)
+    monkeypatch.setattr(setup_sandbox, "sudo", sudo)
+    setup_sandbox.ensure_sandbox_user()
+
+    assert len(created) == 1
+    assert created[0][0] == "useradd" and "-m" in created[0]
+    assert skeleton_contents == [[]]
