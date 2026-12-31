@@ -631,6 +631,30 @@ def test_setup_step_passes_through_other_fields(tmp_path: Path) -> None:
     assert {"wait": "browsers"} in triage_steps
 
 
+def test_setup_wait_step_stays_ungated_in_guarded_workflows(tmp_path: Path) -> None:
+    """GitHub rejects `if:` on `wait` steps, so the notifications and land
+    guards gate only the steps that do work."""
+    extra = dedent("""\
+        merge: yolo
+        workflows:
+          review:
+            await_ci: false
+        setup:
+          - run: ./install-browsers.sh
+            background: true
+            id: browsers
+          - wait: browsers
+    """)
+    cfg = Config.load(_minimal_config(tmp_path, extra))
+    workflows = {wf.filename: wf for wf in generate_all(cfg)}
+    for filename in ("tend-notifications.yaml", "tend-land.yaml"):
+        data = yaml.safe_load(workflows[filename].content)
+        steps = [s for job in data["jobs"].values() for s in job.get("steps", [])]
+        assert {"wait": "browsers"} in steps, filename
+        background = [s for s in steps if s.get("run") == "./install-browsers.sh"]
+        assert background and all("if" in s for s in background), filename
+
+
 def test_empty_setup_no_blank_lines(tmp_path: Path) -> None:
     cfg = Config.load(_minimal_config(tmp_path))
     for wf in generate_all(cfg):

@@ -281,16 +281,18 @@ def _setup_yaml(cfg: Config, condition: str = "") -> str:
     Returns empty string when no steps, or newline-prefixed block when present,
     so templates can write `<<setup_yaml(cfg)>>` without extra blank lines.
 
-    When *condition* is set, every step is gated on it. A step's own `if:`
-    narrows that guard instead of replacing it. Both expressions are
-    parenthesized because a workflow guard may contain `||`.
+    When *condition* is set, every `run` or `uses` step is gated on it. A
+    step's own `if:` narrows that guard instead of replacing it. Both
+    expressions are parenthesized because a workflow guard may contain `||`.
+    Step kinds that do no work themselves (`wait`, `wait-all`, `cancel`) stay
+    ungated: GitHub always runs them and rejects an `if:` on them.
     """
     if not cfg.setup:
         return ""
     steps = []
     for step in cfg.setup:
         fields = dict(step.fields)
-        if condition:
+        if condition and ("run" in fields or "uses" in fields):
             own = fields.get("if")
             fields["if"] = f"({condition}) && ({own})" if own else condition
         ordered = {k: fields[k] for k in _STEP_FIELD_ORDER if k in fields}

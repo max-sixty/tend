@@ -103,11 +103,10 @@ _GITHUB_USERNAME = re.compile(r"^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?$")
 class SetupStep:
     """A single trusted runner-side setup step.
 
-    Exactly one of `uses` or `run`, plus any of `with`, `env`, `name`, `id`,
-    `shell`, `working-directory`, `continue-on-error`, `timeout-minutes`, `if`.
+    A GitHub Actions step; its keys pass through to the rendered workflow.
     In workflows that pre-check whether the agent needs to boot, the renderer
-    adds that check to every step's `if:`. A step's own condition narrows the
-    check. For multi-step setup, add multiple entries to the `setup:` list or
+    adds that check to every `run` or `uses` step's `if:`. A step's own
+    condition narrows the check. For multi-step setup, add multiple entries to the `setup:` list or
     reference a local composite action with `uses`.
     """
 
