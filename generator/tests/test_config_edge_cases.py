@@ -887,20 +887,6 @@ def test_setup_steps_empty_list(tmp_path: Path) -> None:
     assert cfg.setup == []
 
 
-def test_setup_steps_entry_missing_key(tmp_path: Path) -> None:
-    """setup entry without uses or run is rejected."""
-    path = _write_config(
-        tmp_path,
-        dedent("""\
-        bot_name: my-bot
-        setup:
-          - name: oops
-    """),
-    )
-    with pytest.raises(ClickException, match="setup\\[0\\] must have exactly one"):
-        Config.load(path)
-
-
 def test_setup_steps_entry_both_keys(tmp_path: Path) -> None:
     """setup entry with both uses and run is rejected."""
     path = _write_config(
@@ -912,7 +898,7 @@ def test_setup_steps_entry_both_keys(tmp_path: Path) -> None:
             run: cmd
     """),
     )
-    with pytest.raises(ClickException, match="setup\\[0\\] must have exactly one"):
+    with pytest.raises(ClickException, match="setup\\[0\\] cannot have both"):
         Config.load(path)
 
 

@@ -389,7 +389,7 @@ class Config:
         for i, entry in enumerate(setup_raw):
             if not isinstance(entry, dict):
                 raise click.ClickException(
-                    f"setup[{i}] must be a mapping with `uses` or `run`"
+                    f"setup[{i}] must be a mapping (a GitHub Actions step)"
                 )
             if "raw" in entry:
                 raise click.ClickException(
@@ -398,12 +398,13 @@ class Config:
                     "composite action and reference it with `uses`."
                 )
             # Other step keys pass through unchecked: GitHub validates the
-            # rendered workflow and adds step fields faster than a list here
-            # would track them. Only what Tend's rendering relies on is checked.
-            step_keys = {"uses", "run"} & entry.keys()
-            if len(step_keys) != 1:
+            # rendered workflow and adds step fields and step kinds (`wait`,
+            # `wait-all`, `cancel`, ... carry neither `uses` nor `run`) faster
+            # than a list here would track them. Only what Tend's rendering
+            # relies on is checked.
+            if "uses" in entry and "run" in entry:
                 raise click.ClickException(
-                    f"setup[{i}] must have exactly one of `uses` or `run`"
+                    f"setup[{i}] cannot have both `uses` and `run`"
                 )
             if "with" in entry and "run" in entry:
                 raise click.ClickException(

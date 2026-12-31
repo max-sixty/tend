@@ -612,6 +612,8 @@ def test_setup_step_passes_through_other_fields(tmp_path: Path) -> None:
           - run: ./install-browsers.sh
             background: true
             name: Install browsers
+            id: browsers
+          - wait: browsers
     """)
     cfg = Config.load(_minimal_config(tmp_path, extra))
     workflows = {wf.filename: wf for wf in generate_all(cfg)}
@@ -624,7 +626,9 @@ def test_setup_step_passes_through_other_fields(tmp_path: Path) -> None:
     ]
     assert steps
     assert all(s["background"] is True for s in steps)
-    assert list(steps[0]) == ["run", "name", "background"]
+    assert list(steps[0]) == ["run", "name", "id", "background"]
+    triage_steps = [s for job in data["jobs"].values() for s in job.get("steps", [])]
+    assert {"wait": "browsers"} in triage_steps
 
 
 def test_setup_step_env_must_be_table(tmp_path: Path) -> None:

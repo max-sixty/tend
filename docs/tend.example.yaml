@@ -152,17 +152,20 @@ bot_name: my-project-bot
 # ## Setup steps
 #
 # Build tools, caches, and environment variables that run before the agent in
-# every workflow. A `setup:` entry mirrors a GitHub Actions step: give it exactly
-# one of `uses` or `run`, plus any other step fields (`name`, `id`, `if`,
-# `with`, `env`, `shell`, `background`, ...). Tend checks only `uses`/`run`,
-# that `with` and `env` are mappings, and the `if:` form described below; it
-# passes every other key through, and GitHub validates the rendered step.
+# every workflow. A `setup:` entry is a GitHub Actions step, with any step
+# fields (`uses` or `run`, `name`, `id`, `if`, `with`, `env`, `shell`,
+# `background`, `wait`, ...). Tend checks only that an entry doesn't carry both
+# `uses` and `run`, that `with` and `env` are mappings, and the `if:` form
+# described below; it passes every other key through, and GitHub validates the
+# rendered step.
 #
 # A `background: true` step can still be running when the agent starts. The
 # agent sees the runner's home through an overlay mounted at that point, and
 # overlayfs leaves writes made beneath a mounted overlay undefined, so the
 # agent may not see what such a step writes under the home afterwards. Paths
-# outside the home, such as packages apt installs, are not overlaid.
+# outside the home, such as packages apt installs, are not overlaid. When the
+# agent needs a background step's output, end `setup:` with a `wait: <id>`
+# entry naming it.
 #
 # For multi-step setup, add multiple entries to the `setup:` list — they
 # render in declared order. For anything more elaborate, move the YAML into a
