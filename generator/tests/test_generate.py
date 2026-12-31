@@ -604,25 +604,66 @@ def test_setup_step_user_if_narrows_notifications_guard(
     )
 
 
-def test_setup_step_rejects_unknown_field(tmp_path: Path) -> None:
-    """Typos in step field names fail at config load, not at workflow parse."""
+def test_setup_step_passes_through_other_fields(tmp_path: Path) -> None:
+    """Step keys Tend doesn't interpret reach the rendered step unchanged, so a
+    field GitHub adds (here `background`) works without a Tend release."""
     extra = dedent("""\
         setup:
-          - uses: actions/checkout@v4
-            continue-on-errors: true
+          - run: ./install-browsers.sh
+            background: true
+            name: Install browsers
+            id: browsers
+          - wait: browsers
     """)
-    with pytest.raises(click.ClickException, match="unknown field.*continue-on-errors"):
-        Config.load(_minimal_config(tmp_path, extra))
+    cfg = Config.load(_minimal_config(tmp_path, extra))
+    workflows = {wf.filename: wf for wf in generate_all(cfg)}
+    data = yaml.safe_load(workflows["tend-triage.yaml"].content)
+    steps = [
+        s
+        for job in data["jobs"].values()
+        for s in job.get("steps", [])
+        if s.get("run") == "./install-browsers.sh"
+    ]
+    assert steps
+    assert all(s["background"] is True for s in steps)
+    assert list(steps[0]) == ["run", "name", "id", "background"]
+    triage_steps = [s for job in data["jobs"].values() for s in job.get("steps", [])]
+    assert {"wait": "browsers"} in triage_steps
 
 
-def test_setup_step_env_must_be_table(tmp_path: Path) -> None:
+def test_setup_wait_step_stays_ungated_in_guarded_workflows(tmp_path: Path) -> None:
+    """GitHub rejects `if:` on `wait` steps, so the notifications and land
+    guards gate only the steps that do work."""
     extra = dedent("""\
+        merge: yolo
+        workflows:
+          review:
+            await_ci: false
         setup:
-          - run: echo hi
-            env: "not a mapping"
+          - run: ./install-browsers.sh
+            background: true
+            id: browsers
+          - wait: browsers
+          - parallel:
+              - run: ./build-a.sh
+              - run: ./build-b.sh
+                if: ${{ runner.os == 'Linux' }}
     """)
-    with pytest.raises(click.ClickException, match="`env` must be a mapping"):
-        Config.load(_minimal_config(tmp_path, extra))
+    cfg = Config.load(_minimal_config(tmp_path, extra))
+    workflows = {wf.filename: wf for wf in generate_all(cfg)}
+    for filename in ("tend-notifications.yaml", "tend-land.yaml"):
+        data = yaml.safe_load(workflows[filename].content)
+        steps = [s for job in data["jobs"].values() for s in job.get("steps", [])]
+        assert {"wait": "browsers"} in steps, filename
+        background = [s for s in steps if s.get("run") == "./install-browsers.sh"]
+        assert background and all("if" in s for s in background), filename
+        # GitHub rejects `if:` on a `parallel` group; its steps carry the guard.
+        groups = [s for s in steps if "parallel" in s]
+        assert groups and all("if" not in g for g in groups), filename
+        for group in groups:
+            build_a, build_b = group["parallel"]
+            guard = build_a["if"]
+            assert build_b["if"] == f"({guard}) && (runner.os == 'Linux')", filename
 
 
 def test_empty_setup_no_blank_lines(tmp_path: Path) -> None:

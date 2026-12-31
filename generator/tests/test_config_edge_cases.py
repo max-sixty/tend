@@ -887,44 +887,6 @@ def test_setup_steps_empty_list(tmp_path: Path) -> None:
     assert cfg.setup == []
 
 
-def test_setup_steps_entry_missing_key(tmp_path: Path) -> None:
-    """setup entry without uses or run is rejected."""
-    path = _write_config(
-        tmp_path,
-        dedent("""\
-        bot_name: my-bot
-        setup:
-          - name: oops
-    """),
-    )
-    with pytest.raises(ClickException, match="setup\\[0\\] must have exactly one"):
-        Config.load(path)
-
-
-def test_setup_steps_entry_both_keys(tmp_path: Path) -> None:
-    """setup entry with both uses and run is rejected."""
-    path = _write_config(
-        tmp_path,
-        dedent("""\
-        bot_name: my-bot
-        setup:
-          - uses: action
-            run: cmd
-    """),
-    )
-    with pytest.raises(ClickException, match="setup\\[0\\] must have exactly one"):
-        Config.load(path)
-
-
-def test_setup_run_rejects_action_inputs(tmp_path: Path) -> None:
-    path = _write_config(
-        tmp_path,
-        "bot_name: my-bot\nsetup:\n  - run: echo hi\n    with:\n      key: value\n",
-    )
-    with pytest.raises(ClickException, match="`with` is only valid for action steps"):
-        Config.load(path)
-
-
 @pytest.mark.parametrize("value", ["false", "true", "0", "[]", "null", "''", "'   '"])
 def test_setup_step_if_requires_non_empty_string(tmp_path: Path, value: str) -> None:
     path = _write_config(
@@ -963,6 +925,23 @@ def test_setup_step_if_rejects_mixed_expression_wrappers(
     )
 
     with pytest.raises(ClickException, match="plain expression or one whole"):
+        Config.load(path)
+
+
+def test_setup_parallel_step_if_is_checked(tmp_path: Path) -> None:
+    path = _write_config(
+        tmp_path,
+        dedent("""\
+        bot_name: my-bot
+        setup:
+          - parallel:
+              - run: echo a
+              - run: echo b
+                if: true
+    """),
+    )
+
+    with pytest.raises(ClickException, match=r"setup\[0\]\.parallel\[1\]: `if` must"):
         Config.load(path)
 
 

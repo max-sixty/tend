@@ -98,35 +98,45 @@ REMOVED_SECRETS_KEYS = {
 }
 _GITHUB_USERNAME = re.compile(r"^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?$")
 
-ALLOWED_STEP_FIELDS = {
-    "uses",
-    "run",
-    "name",
-    "id",
-    "if",
-    "with",
-    "env",
-    "shell",
-    "working-directory",
-    "continue-on-error",
-    "timeout-minutes",
-}
-DICT_STEP_FIELDS = {"with", "env"}
-
 
 @dataclass
 class SetupStep:
     """A single trusted runner-side setup step.
 
-    Exactly one of `uses` or `run`, plus any of `with`, `env`, `name`, `id`,
-    `shell`, `working-directory`, `continue-on-error`, `timeout-minutes`, `if`.
+    A GitHub Actions step; its keys pass through to the rendered workflow.
     In workflows that pre-check whether the agent needs to boot, the renderer
-    adds that check to every step's `if:`. A step's own condition narrows the
-    check. For multi-step setup, add multiple entries to the `setup:` list or
+    adds that check to every `run` or `uses` step's `if:`, including the
+    steps of a `parallel` group. A step's own condition narrows the check.
+    For multi-step setup, add multiple entries to the `setup:` list or
     reference a local composite action with `uses`.
     """
 
     fields: dict
+
+
+def _normalize_setup_if(entry: dict, where: str) -> dict:
+    """Check a setup step's `if:` and strip one enclosing `${{ }}`, so the
+    renderer can compose it with a workflow's boot guard."""
+    if "if" not in entry:
+        return entry
+    condition = entry["if"]
+    if not isinstance(condition, str) or not condition.strip():
+        raise click.ClickException(
+            f"{where}: `if` must be a non-empty string; quote "
+            'it (`if: "false"`) so YAML does not read it as a '
+            "boolean, number, or list"
+        )
+    condition = condition.strip()
+    if condition.startswith("${{") and condition.endswith("}}"):
+        condition = condition[3:-2].strip()
+        if not condition:
+            raise click.ClickException(f"{where}: `if` must contain an expression")
+    if "${{" in condition or "}}" in condition:
+        raise click.ClickException(
+            f"{where}: `if` must be a plain expression or one "
+            "whole `${{ ... }}` expression"
+        )
+    return {**entry, "if": condition}
 
 
 @dataclass(frozen=True)
@@ -402,7 +412,7 @@ class Config:
         for i, entry in enumerate(setup_raw):
             if not isinstance(entry, dict):
                 raise click.ClickException(
-                    f"setup[{i}] must be a mapping with `uses` or `run`"
+                    f"setup[{i}] must be a mapping (a GitHub Actions step)"
                 )
             if "raw" in entry:
                 raise click.ClickException(
@@ -410,45 +420,25 @@ class Config:
                     "setup entries, or move the YAML into a local "
                     "composite action and reference it with `uses`."
                 )
-            unknown = set(entry.keys()) - ALLOWED_STEP_FIELDS
-            if unknown:
-                raise click.ClickException(
-                    f"setup[{i}]: unknown field(s): {', '.join(sorted(unknown))}. "
-                    f"Allowed: {', '.join(sorted(ALLOWED_STEP_FIELDS))}."
-                )
-            step_keys = {"uses", "run"} & entry.keys()
-            if len(step_keys) != 1:
-                raise click.ClickException(
-                    f"setup[{i}] must have exactly one of `uses` or `run`"
-                )
-            if "with" in entry and "run" in entry:
-                raise click.ClickException(
-                    f"setup[{i}]: `with` is only valid for action steps"
-                )
-            for k in DICT_STEP_FIELDS:
-                if k in entry and not isinstance(entry[k], dict):
-                    raise click.ClickException(f"setup[{i}]: `{k}` must be a mapping")
-            if "if" in entry:
-                condition = entry["if"]
-                if not isinstance(condition, str) or not condition.strip():
-                    raise click.ClickException(
-                        f"setup[{i}]: `if` must be a non-empty string; quote "
-                        'it (`if: "false"`) so YAML does not read it as a '
-                        "boolean, number, or list"
-                    )
-                condition = condition.strip()
-                if condition.startswith("${{") and condition.endswith("}}"):
-                    condition = condition[3:-2].strip()
-                    if not condition:
-                        raise click.ClickException(
-                            f"setup[{i}]: `if` must contain an expression"
-                        )
-                if "${{" in condition or "}}" in condition:
-                    raise click.ClickException(
-                        f"setup[{i}]: `if` must be a plain expression or one "
-                        "whole `${{ ... }}` expression"
-                    )
-                entry = {**entry, "if": condition}
+            # Every other key passes through unchecked: GitHub validates the
+            # rendered step (a step with both `uses` and `run`, `with` on a
+            # `run` step, a non-mapping `env`) and adds step fields and step
+            # kinds faster than a list here would track them. Only the `if:`
+            # the notification guard composes with is checked, including on
+            # the steps of a `parallel` group, which the guard gates instead
+            # of the group.
+            entry = _normalize_setup_if(entry, f"setup[{i}]")
+            group = entry.get("parallel")
+            if isinstance(group, list):
+                entry = {
+                    **entry,
+                    "parallel": [
+                        _normalize_setup_if(inner, f"setup[{i}].parallel[{j}]")
+                        if isinstance(inner, dict)
+                        else inner
+                        for j, inner in enumerate(group)
+                    ],
+                }
             setup.append(SetupStep(fields=dict(entry)))
 
         workflows_raw = _mapping_section(raw, "workflows")
