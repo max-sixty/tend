@@ -75,6 +75,8 @@ gh pr list --state all --search "<issue-number>" \
   --json number,title,state,author,mergedAt
 ```
 
+Run these checks as their own commands and read their output before running `gh pr create`. Chained into the same command as the create, a check's output is read only after the create has run and the duplicate is open.
+
 Use title keywords, issue references, and changed files to find candidate siblings. Read their changes and discussion to determine what work remains per **Determine what remains** in `/tend-ci-runner:respond-on-thread`. Apply any prior rejection below when deciding whether to continue an existing PR or open the remaining fix.
 
 A fix may have landed directly on the default branch while you worked. Fetch it immediately before creating the PR:

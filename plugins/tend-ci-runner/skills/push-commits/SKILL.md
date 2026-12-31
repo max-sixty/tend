@@ -9,6 +9,8 @@ metadata:
 
 - [Pushing to PR branches](#pushing-to-pr-branches)
   - [Review the change before the push](#review-the-change-before-the-push)
+- [Reviews arriving during verification](#reviews-arriving-during-verification)
+- [Comments arriving on a PR you opened](#comments-arriving-on-a-pr-you-opened)
 - [Merging upstream into PR branches](#merging-upstream-into-pr-branches)
 - [A terminal action collides with branch state, not comments](#a-terminal-action-collides-with-branch-state-not-comments)
 
@@ -74,6 +76,16 @@ On a human-authored fork PR, the reviewer posts findings and does not apply
 them. If you pushed under a maintainer directive, act on findings against your
 commits before ending. Otherwise name them as unaddressed and unowned. Findings
 on the contributor's own commits already reached them.
+
+## Comments arriving on a PR you opened
+
+Where `tend-mention` is enabled (the default), every comment on a PR the bot
+authored starts a `tend-mention` session, and that session owns the comment.
+When one lands on a PR this run opened while you keep working — polling its CI,
+continuing a sweep — finish your own verification, name that session as the
+owner of the request, and don't take the request up yourself; two sessions
+acting on one comment duplicate the work and its PRs. A session dispatched to
+answer that comment owns it normally.
 
 ## Merging upstream into PR branches
 
