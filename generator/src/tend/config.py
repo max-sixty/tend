@@ -98,19 +98,6 @@ REMOVED_SECRETS_KEYS = {
 }
 _GITHUB_USERNAME = re.compile(r"^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?$")
 
-ALLOWED_STEP_FIELDS = {
-    "uses",
-    "run",
-    "name",
-    "id",
-    "if",
-    "with",
-    "env",
-    "shell",
-    "working-directory",
-    "continue-on-error",
-    "timeout-minutes",
-}
 DICT_STEP_FIELDS = {"with", "env"}
 
 
@@ -410,12 +397,9 @@ class Config:
                     "setup entries, or move the YAML into a local "
                     "composite action and reference it with `uses`."
                 )
-            unknown = set(entry.keys()) - ALLOWED_STEP_FIELDS
-            if unknown:
-                raise click.ClickException(
-                    f"setup[{i}]: unknown field(s): {', '.join(sorted(unknown))}. "
-                    f"Allowed: {', '.join(sorted(ALLOWED_STEP_FIELDS))}."
-                )
+            # Other step keys pass through unchecked: GitHub validates the
+            # rendered workflow and adds step fields faster than a list here
+            # would track them. Only what Tend's rendering relies on is checked.
             step_keys = {"uses", "run"} & entry.keys()
             if len(step_keys) != 1:
                 raise click.ClickException(
