@@ -282,6 +282,12 @@ bot_name: my-project-bot
 #     setup:
 #       - run: echo "RUST_BACKTRACE=1" >> "$GITHUB_ENV"
 #
+# Names in the runner's own namespaces are the exception: `ACTIONS_*` and
+# `INPUT_*` never reach the agent, and `GITHUB_*` reaches it only for GitHub's
+# documented context variables (`GITHUB_REPOSITORY`, `GITHUB_RUN_ID` and the
+# like), never `GITHUB_TOKEN` or a file-command path. Export under another
+# name.
+#
 # Tend's proxy routing, CA trust, and dummy credentials win over a variable of
 # the same name. Every command the sandbox runs inherits that environment, and
 # on `tend-review` and on a mention on a pull request those commands include
