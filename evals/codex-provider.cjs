@@ -11,7 +11,7 @@
 const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
-const { execFileSync } = require("node:child_process");
+const gitObserver = require("./git-observer.cjs");
 
 module.exports = class CodexProvider {
   constructor(options) {
@@ -57,24 +57,8 @@ module.exports = class CodexProvider {
     const repository = path.join(workspace, "repository");
     const home = path.join(root, "home");
     const codexHome = path.join(home, ".codex");
-    const observer = path.join(root, "observer.git");
-    const git = (args) => execFileSync("git", args, {
-      cwd: repository,
-      encoding: "utf8",
-      env: {
-        PATH: process.env.PATH,
-        HOME: home,
-        GIT_CONFIG_NOSYSTEM: "1",
-        GIT_CONFIG_GLOBAL: "/dev/null",
-        GIT_DIR: observer,
-        GIT_WORK_TREE: repository,
-        GIT_OPTIONAL_LOCKS: "0",
-        GIT_NO_REPLACE_OBJECTS: "1",
-      },
-    });
     let provider;
-    let initialCommit;
-    let trajectory = false;
+    let observer;
     try {
       await fs.mkdir(codexHome, { recursive: true });
       await fs.writeFile(path.join(codexHome, "auth.json"), auth, { mode: 0o600 });
@@ -102,7 +86,6 @@ module.exports = class CodexProvider {
       } else {
         const { case: name, kind } = context.test.metadata;
         if (!["focused", "trajectory"].includes(kind)) throw new Error(`Unknown eval kind: ${kind}`);
-        trajectory = kind === "trajectory";
         const originalWorkspace = path.join(path.resolve(this.config.prepared), name, "workspace");
         await fs.cp(originalWorkspace, workspace, {
           recursive: true,
@@ -119,16 +102,9 @@ module.exports = class CodexProvider {
         await fs.writeFile(path.join(workspace, "AGENTS.md"), instructions);
         config.cli_config = { developer_instructions: instructions };
         if (metadata.repository_instructions) config.working_dir = repository;
-        if (trajectory) {
+        if (kind === "trajectory") {
           if (!await exists(path.join(repository, ".git"))) throw new Error("Trajectory eval requires a Git checkout at repository/");
-          // Observe object/ref data through a separate Git directory. Actor
-          // config, hooks and index never enter the unsandboxed observer.
-          await fs.mkdir(observer);
-          for (const name of ["objects", "refs"]) {
-            await fs.symlink(path.join(repository, ".git", name), path.join(observer, name));
-          }
-          await copyHead(repository, observer);
-          initialCommit = git(["rev-parse", "HEAD"]).trim();
+          observer = await gitObserver(repository, path.join(root, "observer.git"));
         }
       }
       // SDK config overrides flatten TOML keys, which cannot represent these
@@ -155,19 +131,11 @@ enabled = false
         if (error.code !== "ENOENT") throw error;
         return { ...response, output: undefined, error: "No captured.md draft was written by Codex" };
       }
-      if (trajectory) {
-        await copyHead(repository, observer);
-        const finalHead = git(["rev-parse", "HEAD"]).trim();
-        git(["read-tree", finalHead]);
+      if (observer) {
         output = JSON.stringify({
           artifact: output,
           items: JSON.parse(response.raw).items,
-          ...(initialCommit ? {
-            gitDiff: git(["diff", initialCommit]),
-            gitStatus: git(["status", "--porcelain"]),
-            initialHead: initialCommit,
-            finalHead,
-          } : {}),
+          ...await observer.observe(),
         }, null, 2);
       }
       return {
@@ -186,14 +154,6 @@ enabled = false
     }
   }
 };
-
-async function copyHead(repository, observer) {
-  await fs.copyFile(path.join(repository, ".git", "HEAD"), path.join(observer, "HEAD"));
-  const packed = path.join(repository, ".git", "packed-refs");
-  const target = path.join(observer, "packed-refs");
-  if (await exists(packed)) await fs.copyFile(packed, target);
-  else await fs.rm(target, { force: true });
-}
 
 async function exists(file) {
   try {

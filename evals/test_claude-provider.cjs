@@ -96,3 +96,53 @@ test("a trajectory attempt works in its own sandboxed copy and returns what it d
   // The copy is gone once the attempt has been read.
   await assert.rejects(fs.access(path.dirname(seen.working_dir)));
 });
+
+test("the trajectory observer runs none of the attempt's Git config", async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "tend-claude-provider-test-"));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const staged = path.join(root, "review", "workspace");
+  const repository = path.join(staged, "repository");
+  await fs.mkdir(repository, { recursive: true });
+  await fs.writeFile(path.join(staged, "AGENTS.md"), "Guidance");
+  const env = { PATH: process.env.PATH, HOME: root, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null" };
+  const git = (cwd, ...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd, env });
+  git(repository, "init", "-q");
+  await fs.writeFile(path.join(repository, "code.txt"), "old\n");
+  await fs.writeFile(path.join(repository, "dirty.txt"), "old\n");
+  git(repository, "add", ".");
+  git(repository, "commit", "-qm", "head");
+  const marker = path.join(root, "helper-ran");
+  const helper = path.join(root, "helper.sh");
+  await fs.writeFile(helper, `#!/bin/sh\nprintf executed > '${marker}'\ncat >/dev/null\nprintf 'old\\n'\n`, { mode: 0o755 });
+  class WritingProvider extends ClaudeProvider {
+    async loadProvider(config) {
+      return {
+        callApi: async () => {
+          const checkout = path.join(config.additional_directories[0], "repository");
+          await fs.writeFile(path.join(checkout, "code.txt"), "new\n");
+          git(checkout, "commit", "-qam", "actor change");
+          await fs.writeFile(path.join(checkout, "dirty.txt"), "dirty\n");
+          await fs.writeFile(path.join(checkout, ".gitattributes"), "code.txt diff=hidden\ndirty.txt filter=hide\n");
+          for (const [key, value] of [
+            ["diff.external", helper],
+            ["core.fsmonitor", helper],
+            ["core.hooksPath", root],
+            ["diff.hidden.textconv", helper],
+            ["filter.hide.clean", helper],
+          ]) git(checkout, "config", key, value);
+          await fs.writeFile(path.join(checkout, "..", "captured.md"), "Review\n");
+          return { output: "Saved.", metadata: { toolCalls: [] } };
+        },
+      };
+    }
+  }
+  const provider = new WritingProvider({ config: { prepared: root, tools: ["Read"], settings: {} } });
+  const result = await provider.callApi("Review", { test: { metadata: { case: "review", kind: "trajectory" } } });
+  assert.equal(result.error, undefined);
+  const observed = JSON.parse(result.output);
+  assert.match(observed.gitDiff, /\n-old\n\+new\n/);
+  assert.match(observed.gitDiff, /\n-old\n\+dirty\n/);
+  assert.match(observed.gitStatus, / M dirty\.txt/);
+  assert.notEqual(observed.finalHead, observed.initialHead);
+  await assert.rejects(fs.access(marker), { code: "ENOENT" });
+});

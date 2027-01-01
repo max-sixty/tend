@@ -15,7 +15,7 @@
 const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
-const { execFileSync } = require("node:child_process");
+const gitObserver = require("./git-observer.cjs");
 
 module.exports = class ClaudeProvider {
   constructor(options) {
@@ -51,17 +51,10 @@ module.exports = class ClaudeProvider {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "tend-claude-eval-"));
     const workspace = path.join(await fs.realpath(root), "workspace");
     const repository = path.join(workspace, "repository");
-    const git = (args) => execFileSync("git", args, {
-      cwd: repository,
-      encoding: "utf8",
-      env: { PATH: process.env.PATH, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null" },
-    });
-    // The attempt can write the checkout's config; keep its fsmonitor from running here.
-    const observe = (args) => git(["-c", "core.fsmonitor=false", ...args]);
     try {
       await fs.cp(staged, workspace, { recursive: true, verbatimSymlinks: true });
       const policy = (await fs.readFile(path.join(workspace, "AGENTS.md"), "utf8")).replaceAll(staged, workspace);
-      const initialHead = git(["rev-parse", "HEAD"]).trim();
+      const observer = await gitObserver(repository, path.join(root, "observer.git"));
       const captured = path.join(workspace, "captured.md");
       const home = os.homedir();
       const tools = [...this.settings.tools, "Bash"];
@@ -107,10 +100,7 @@ module.exports = class ClaudeProvider {
         output: JSON.stringify({
           artifact,
           items,
-          gitDiff: observe(["diff", initialHead]),
-          gitStatus: observe(["status", "--porcelain"]),
-          initialHead,
-          finalHead: observe(["rev-parse", "HEAD"]).trim(),
+          ...await observer.observe(),
         }, null, 2),
         metadata: { ...response.metadata, capturedFile: "captured.md" },
       };
