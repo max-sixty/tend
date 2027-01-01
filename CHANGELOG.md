@@ -6,6 +6,38 @@ published verbatim as that version's GitHub Release notes
 0.1.1 predate this changelog; see the compare views at
 https://github.com/max-sixty/tend/compare for their history.
 
+## 0.3.36
+
+### Improved
+
+- Claude Code 2.1.358. Its `opus` alias, Tend's default `model` for Claude, resolves to Claude Opus 5.6 on most plans, which starts at medium effort unless the repository sets `effort` ([release notes](https://github.com/anthropics/claude-code/releases/tag/v2.1.354)). To stay on Opus 5.5, set `model: claude-opus-5-5` in `.config/tend.yaml`. ([#1908](https://github.com/max-sixty/tend/pull/1908))
+- Generated workflows check out with `filter: blob:none`, which clones every commit and tree and downloads older file contents when something first reads them. For a repository with 11.5k commits, that cut a clone from 24 s to 4 s. In a private repository under `merge: yolo`, a `setup:` step that reads older file contents, as `git blame` and `git log -p` do, now fails, because in that mode the checkout doesn't keep its credentials. ([#1930](https://github.com/max-sixty/tend/pull/1930))
+- `setup:` entries accept every GitHub Actions step field, including `background`, `wait` and `parallel`. `tend init` still checks each `if:` and refuses the removed `raw` key, and leaves the rest to GitHub, so a misspelled field, or `uses` and `run` in one step, now fails when GitHub loads the generated workflow instead of at `init`. When the agent needs files that a background step writes under the home directory, end `setup:` with a `wait:` for that step. ([#1933](https://github.com/max-sixty/tend/pull/1933))
+- Sandbox setup creates the agent's user without copying the runner image's `/etc/skel`, which saves more than 20 seconds a job on GitHub's `ubuntu-24.04` runners when the image's files aren't cached yet. ([#1940](https://github.com/max-sixty/tend/pull/1940))
+- The agent's environment leaves out every variable whose value is a path in the directory where the runner keeps `GITHUB_ENV`, so a file command that GitHub adds later is withheld too. What is withheld today is unchanged: `GITHUB_ENV`, `GITHUB_PATH`, `GITHUB_OUTPUT`, `GITHUB_STATE`, `GITHUB_STEP_SUMMARY`, `GITHUB_TOKEN`, and names starting with `ACTIONS_` or `INPUT_`. Other `GITHUB_*` variables still reach the agent. ([#1938](https://github.com/max-sixty/tend/pull/1938))
+- Before writing a fix, sessions read the doc comment and the commit history of the code they would change. Where those record the behavior as intended, a session changes it only for a case that decision didn't weigh, and otherwise leaves the decision to a maintainer. ([#1928](https://github.com/max-sixty/tend/pull/1928))
+- Issues that the bot files in other repositories give the problem and the evidence, without a proposed fix. ([#1911](https://github.com/max-sixty/tend/pull/1911))
+
+### Fixed
+
+- `tend check` can report a new `credential-environments` failure, which the nightly run files as configuration drift. An environment that holds a credential and relies only on its deployment branch or tag policy now fails if a workflow using it has any trigger other than `push`, `create`, `pull_request`, `schedule`, `workflow_run` or an input-free `workflow_dispatch`; `issues`, `issue_comment`, `pull_request_target`, `merge_group` and `deployment` are newly covered. To clear it, add a required reviewer other than the bot, move the job to a workflow with only the listed triggers, or, except under `merge: yolo`, give a reason for `credential-environments` under `checks.accepted`, which accepts everything that check reports. ([#1937](https://github.com/max-sixty/tend/pull/1937))
+- The same check reports `SKIP` when a workflow with one of the newly covered triggers calls a workflow in another repository, and a skipped check makes `tend check` exit 1 under `merge: yolo`. It also reports a required reviewer that is neither a user nor a team as one it can't resolve, instead of stopping with an error. ([#1937](https://github.com/max-sixty/tend/pull/1937))
+- Generated checkouts abort a fetch that stays under 1 KB/s for 60 seconds, and `actions/checkout` retries it, instead of waiting for the server to drop the connection. ([#1920](https://github.com/max-sixty/tend/pull/1920))
+- The Claude harness retries its download of `https://claude.ai/install.sh` up to five times, including after a connection error. ([#1913](https://github.com/max-sixty/tend/pull/1913))
+- A comment on a PR the bot opened is handled by the `tend-mention` session it starts. A session already at work picks up new comments only from the thread that started it. ([#1935](https://github.com/max-sixty/tend/pull/1935))
+- `open-pr` searches PRs by any author, not only the bot's, for existing or rejected work on the same problem, and reads the result of its last duplicate search before it creates the PR. ([#1907](https://github.com/max-sixty/tend/pull/1907), [#1935](https://github.com/max-sixty/tend/pull/1935))
+- Triage re-runs the jobs of a transient CI failure, if at all, before it closes the failure's report, since a re-run that fails later files a new report. ([#1916](https://github.com/max-sixty/tend/pull/1916))
+- Sessions open an issue about a change to a protected interface only when the repository's instructions, docs, tests and neighbouring code don't already settle it. ([#1917](https://github.com/max-sixty/tend/pull/1917))
+
+### Documentation
+
+- `AGENTS.md` tells sessions working on Tend to rely on GitHub, or another outside owner of a set of values, before keeping a hardcoded copy of that set. ([#1945](https://github.com/max-sixty/tend/pull/1945))
+
+### Internal
+
+- The Claude and Codex eval providers share one Git observer, which ignores Git configuration written during the attempt. ([#1942](https://github.com/max-sixty/tend/pull/1942))
+- Dependency updates: `pylsqpack` 1.2.1 in the credential proxy, `pygments` 2.21.1, site and worker lockfiles, and `node-forge` 1.6.0, `glob` 14.0.9, `ws`, `mongoose`, `minimatch` and a `gcp-metadata` override in `evals/`. ([#1909](https://github.com/max-sixty/tend/pull/1909), [#1910](https://github.com/max-sixty/tend/pull/1910), [#1918](https://github.com/max-sixty/tend/pull/1918), [#1921](https://github.com/max-sixty/tend/pull/1921), [#1922](https://github.com/max-sixty/tend/pull/1922), [#1923](https://github.com/max-sixty/tend/pull/1923), [#1941](https://github.com/max-sixty/tend/pull/1941), [#1943](https://github.com/max-sixty/tend/pull/1943))
+
 ## 0.3.35
 
 ### Improved
