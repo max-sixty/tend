@@ -7,10 +7,10 @@ unchanged. Trusted preparation commands that run before the launch use
 
 The agent gets the job's own environment, so whatever ``setup:`` exported
 crosses without Tend naming it, except :data:`WITHHELD_PREFIXES` (``ACTIONS_*``
-is the runner's service channel, ``INPUT_*`` carries an action's inputs) and
-:data:`WITHHELD` (the real ``GITHUB_TOKEN``, and the file-command paths through
-which a step reaches later ones). The agent env file comes after the job's, so
-its proxy routing and dummy credentials win.
+is the runner's service channel, ``INPUT_*`` carries an action's inputs), the
+real ``GITHUB_TOKEN``, and the file-command paths through which a step reaches
+later ones, known by the one directory the runner keeps them in. The agent env
+file comes after the job's, so its proxy routing and dummy credentials win.
 """
 
 from __future__ import annotations
@@ -19,17 +19,6 @@ import os
 from pathlib import Path
 
 WITHHELD_PREFIXES = ("ACTIONS_", "INPUT_")
-
-WITHHELD = frozenset(
-    {
-        "GITHUB_TOKEN",
-        "GITHUB_ENV",
-        "GITHUB_PATH",
-        "GITHUB_OUTPUT",
-        "GITHUB_STATE",
-        "GITHUB_STEP_SUMMARY",
-    }
-)
 
 
 def agent_env(agent_env_file: str | os.PathLike[str]) -> list[str]:
@@ -55,10 +44,12 @@ def launch_env(agent_env_file: str | os.PathLike[str]) -> list[str]:
     # A name the file defines stays out of the job half, so the real value a
     # dummy replaces is never written into the launch environment file.
     defined = {line.split("=", 1)[0] for line in lines}
+    file_commands = Path(os.environ["GITHUB_ENV"]).parent
     return [
         f"{name}={value}"
         for name, value in os.environ.items()
         if name not in defined
-        and name not in WITHHELD
+        and name != "GITHUB_TOKEN"
+        and Path(value).parent != file_commands
         and not name.startswith(WITHHELD_PREFIXES)
     ] + lines

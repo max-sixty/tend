@@ -10,14 +10,7 @@ from pathlib import Path
 import pytest
 from tend.runtime.shared import _sandbox
 
-WITHHELD = (
-    "GITHUB_TOKEN",
-    "GITHUB_ENV",
-    "GITHUB_PATH",
-    "GITHUB_OUTPUT",
-    "GITHUB_STATE",
-    "GITHUB_STEP_SUMMARY",
-)
+FILE_COMMANDS = "/home/runner/work/_temp/_runner_file_commands"
 
 Compose = Callable[..., list[str]]
 
@@ -29,6 +22,7 @@ def compose(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Compose:
     def build(env: dict[str, str], env_file: str = "") -> list[str]:
         for name in list(os.environ):
             monkeypatch.delenv(name)
+        monkeypatch.setenv("GITHUB_ENV", f"{FILE_COMMANDS}/set_env_1")
         for name, value in env.items():
             monkeypatch.setenv(name, value)
         path = tmp_path / "agent-env"
@@ -51,15 +45,23 @@ def test_launch_env_puts_the_file_after_the_job(compose: Compose) -> None:
     ]
 
 
-def test_launch_env_withholds_every_denied_name(compose: Compose) -> None:
-    """Each of the six is dropped, and dropping it is the only thing that is."""
+def test_launch_env_withholds_the_token_and_file_commands(compose: Compose) -> None:
+    """A file-command path is known by its directory, so one GitHub adds is
+    dropped unnamed, and dropping them is the only thing that is."""
     carried = {
         "GITHUB_WORKFLOW": "tend-weekly",
         "GITHUB_EVENT_NAME": "schedule",
         "GITHUB_REPOSITORY": "max-sixty/tend",
     }
 
-    pairs = compose({**carried, **{name: f"secret-{name}" for name in WITHHELD}})
+    pairs = compose(
+        {
+            **carried,
+            "GITHUB_TOKEN": "secret",
+            "GITHUB_OUTPUT": f"{FILE_COMMANDS}/set_output_1",
+            "GITHUB_A_COMMAND_FROM_2030": f"{FILE_COMMANDS}/new_1",
+        }
+    )
 
     assert sorted(pairs) == sorted(f"{k}={v}" for k, v in carried.items())
 
