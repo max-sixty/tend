@@ -64,8 +64,9 @@ If it moved, `git fetch` and read the new commits before verifying: drop whateve
 
 ## Reviews and comments arriving during verification
 
-`tend-review` fires on a PR you open, and a person's comment on a bot-authored
-PR starts `tend-mention`. A review or comment arriving while you work belongs to
+`tend-review` fires on a PR you open, and where `tend-mention` is enabled (the
+default), a person's comment on a bot-authored PR starts a `tend-mention`
+session. A review or comment arriving while you work belongs to
 that session: on bot-authored PRs the reviewer acts on its own findings. Finish
 your verification without racing its edits, and identify that session as the
 owner of the remaining work. A session dispatched to answer a specific review or
