@@ -62,13 +62,15 @@ read -r NOW_OID NOW_STATE < <(gh pr view <N> --json headRefOid,state --jq '"\(.h
 
 If it moved, `git fetch` and read the new commits before verifying: drop whatever the sibling already landed, rebase what's left, and verify once against the new head. Expect the overlap rather than treating it as a surprise — a reviewer and a coverage gate reading the same new code ask for the same missing test. The runs API can't substitute for this check: a `schedule` or `repository_dispatch` run reports `head_branch: main`, not the branch it is editing, so a live sibling is invisible there.
 
-## Reviews arriving during verification
+## Reviews and comments arriving during verification
 
-`tend-review` fires on a PR you open. A review arriving while you poll belongs
-to its reviewer: on bot-authored PRs that session acts on its own findings.
-Finish your verification without racing its edits, and identify that review
-as the owner of the remaining work. A session dispatched to answer a specific
-review owns it normally.
+`tend-review` fires on a PR you open, and where `tend-mention` is enabled (the
+default), a person's comment on a bot-authored PR starts a `tend-mention`
+session. A review or comment arriving while you work belongs to
+that session: on bot-authored PRs the reviewer acts on its own findings. Finish
+your verification without racing its edits, and identify that session as the
+owner of the remaining work. A session dispatched to answer a specific review or
+comment owns it normally.
 
 On a human-authored fork PR, the reviewer posts findings and does not apply
 them. If you pushed under a maintainer directive, act on findings against your
