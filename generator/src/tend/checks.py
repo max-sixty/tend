@@ -90,24 +90,36 @@ BYPASS_ROLE_IDS = frozenset({ROLE_ID_MAINTAIN, ROLE_ID_ADMIN})
 # the ruleset, so the bot can't be ruled out.
 BYPASS_ACTOR_TYPES_ABOVE_BOT = frozenset({"OrganizationAdmin", "EnterpriseOwner"})
 
-# Triggers a write-scoped actor can both fire *and* steer — it decides not only
-# that the run happens but what the run publishes. A deployment branch policy
-# does not gate these, because the actor fires them at a ref the policy already
-# admits; only a required reviewer does. Verified against live GitHub with a
-# write-access (non-admin, non-bypass) collaborator:
+# Triggers whose run is fixed by its ref: the code is the ref's, and the
+# actor firing it supplies nothing the run reads beyond that. Against an
+# admin-gated ref the worst a write-scoped actor achieves with one is
+# re-publishing what an admin already published, so a deployment branch policy
+# gates it.
 #
-#   - `release`: creating a release against an *existing* tag takes no tag
-#     operation, so a tag ruleset does not stop it — and the release's body and
-#     uploaded assets are the actor's own.
-#   - `repository_dispatch`: the actor supplies `client_payload` wholesale.
-#   - `workflow_dispatch` *with inputs* (added per workflow, not listed here):
-#     the actor supplies the inputs.
+# Every other trigger counts as bot-steerable: only a required reviewer gates
+# an environment it reaches. That is the verified case for some — `release`
+# against an *existing* tag takes no tag operation, so a tag ruleset does not
+# stop it, and its body and assets are the actor's own; `repository_dispatch`
+# takes `client_payload` wholesale — and the conservative answer for any
+# trigger GitHub adds or tend has not classified. `deployment` is not
+# ref-fixed: its creator picks any existing ref and writes its `payload`. Naming the safe set rather
+# than the dangerous one makes a stale list fail closed, to a finding
+# `checks.accepted` can clear, instead of passing silently.
 #
-# A `workflow_dispatch` with no inputs is deliberately absent, as are `push`,
-# `create`, `pull_request`, `workflow_run`, `deployment` and `schedule`: each
-# runs code fixed by the ref, so against an admin-gated ref the worst the actor
-# achieves is re-publishing what an admin already published.
-BOT_STEERABLE_TRIGGERS = frozenset({"release", "repository_dispatch"})
+# `workflow_dispatch` is listed but counts as steerable when it declares
+# inputs, which the actor supplies. `workflow_call` says only that a workflow
+# is callable; `_effective_triggers` gives it its callers' triggers.
+REF_FIXED_TRIGGERS = frozenset(
+    {
+        "create",
+        "pull_request",
+        "push",
+        "schedule",
+        "workflow_call",
+        "workflow_dispatch",
+        "workflow_run",
+    }
+)
 
 IMMUTABLE_RELEASES_API_VERSION = "2026-03-10"
 ORG_SECRETS_ACCESS_HINT = (
@@ -1332,7 +1344,7 @@ def _parse_workflow(path: str, text: str) -> _WorkflowFacts:
     else:
         triggers = set()
 
-    steerable = triggers & BOT_STEERABLE_TRIGGERS
+    steerable = triggers - REF_FIXED_TRIGGERS
     dispatch = on.get("workflow_dispatch") if isinstance(on, dict) else None
     if isinstance(dispatch, dict) and dispatch.get("inputs"):
         steerable.add("workflow_dispatch")
@@ -1665,7 +1677,18 @@ def _reviewer_gate(env: dict, bot_name: str) -> str | None:
             "requires approval from a team, whose membership is not visible here"
             f" — confirm '{bot_name}' is not in it, or name individual reviewers"
         )
-    reviewers = [r["reviewer"]["login"] for r in entries]
+    # Any other non-User type (an app, or one GitHub adds) is a principal
+    # whose relation to the bot is unknown, as `_ruleset_bot_bypass` treats it.
+    other = sorted({str(r.get("type")) for r in entries if r.get("type") != "User"})
+    if other:
+        return (
+            f"requires approval from a reviewer of type {', '.join(other)}, which "
+            f"tend cannot resolve — confirm '{bot_name}' cannot approve as it, or "
+            "name individual reviewers"
+        )
+    reviewers = [(r.get("reviewer") or {}).get("login") for r in entries]
+    if any(login is None for login in reviewers):
+        return "names a reviewer whose login is not visible here"
     if any(_same_login(login, bot_name) for login in reviewers):
         return f"lists the bot ('{bot_name}') as a reviewer, so it approves its own run"
     return None
@@ -1704,8 +1727,8 @@ def _policy_gate(
     A pattern entry is refused rather than matched — deciding what a pattern
     covers would re-implement GitHub's matcher.
 
-    A ref-gated policy still loses to a trigger the bot fires and steers
-    itself (`steerable`), even if it admits yolo's bot-writable default branch:
+    A ref-gated policy still loses to a trigger outside REF_FIXED_TRIGGERS
+    (`steerable`), even if it admits yolo's bot-writable default branch:
     a fixed workflow can let the event payload steer its credential use. Only
     the reviewer gate covers those. A workflow
     carrying such a trigger counts even when an `if:` on the deploying job
@@ -1767,9 +1790,10 @@ def _policy_gate(
         # picks the ref — so the message states the trigger, which holds either
         # way, and this stays a verified finding.
         return _Gap(
-            f"is reached by a workflow running on {triggers}, which the bot "
-            "fires and steers against a ref the policy already admits, so its "
-            "ref list does not gate it"
+            f"is reached by a workflow running on {triggers}, which tend does "
+            "not know to be fixed by its ref: the bot may fire it and steer its "
+            "payload against a ref the policy already admits, so the ref list "
+            "does not gate it"
         )
     return unverified
 
