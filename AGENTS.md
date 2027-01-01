@@ -11,6 +11,11 @@ completely — old formats should fail with a clear error, not silently parse.
 Simplicity outranks efficiency. Complexity earns its place by preventing
 wrong outward actions — what the bot posts, approves, merges, or closes —
 rather than by saving compute. Prefer deleting a mechanism over refining it.
+Where Tend's code copies a set an outside party owns, such as GitHub's step
+fields, environment variables, triggers, or run conclusions, defer to that
+party. Drop the check where it already enforces the constraint, or derive the
+set from something it maintains. Replacing the list with its complement still
+leaves a list to maintain, so do that only where no such source exists.
 "What waste is worth fixing" below says which waste earns a change.
 
 ## Commands
