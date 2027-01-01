@@ -61,7 +61,7 @@ GitHub acts on the keyword in the squashed commit message as well as in the PR b
 
 ### Dedup recheck immediately before `gh pr create`
 
-A separate mention on a different issue/PR can trigger a concurrent run asking for the same fix. Those runs are not serialized — each has its own concurrency group — so both may read an empty `gh pr list` at session start and then each open their own PR minutes later, producing near-duplicates. A long workflow queue (`tend-mention` can wait hours) also lets a sibling run open *and merge* a PR before this run starts — already-merged duplicates need to be in scope too. Re-run the check **as the last step before `gh pr create`**, with `--state all` so closed and merged siblings show up:
+A separate mention on a different issue/PR can trigger a concurrent run asking for the same fix. Those runs are not serialized — each has its own concurrency group — so both may read an empty `gh pr list` at session start and then each open their own PR minutes later, producing near-duplicates. A long workflow queue (`tend-mention` can wait hours) also lets a sibling run open *and merge* a PR before this run starts — already-merged duplicates need to be in scope too. Re-run the check **as the last step before `gh pr create`**, in its own command so you read the result before creating, with `--state all` so closed and merged siblings show up:
 
 ```bash
 BOT_LOGIN=$(gh api user --jq '.login')
@@ -74,8 +74,6 @@ When the trigger is an issue/PR comment, also search for sibling PRs that refere
 gh pr list --state all --search "<issue-number>" \
   --json number,title,state,author,mergedAt
 ```
-
-Run these checks as their own commands and read their output before running `gh pr create`. Chained into the same command as the create, a check's output is read only after the create has run and the duplicate is open.
 
 Use title keywords, issue references, and changed files to find candidate siblings. Read their changes and discussion to determine what work remains per **Determine what remains** in `/tend-ci-runner:respond-on-thread`. Apply any prior rejection below when deciding whether to continue an existing PR or open the remaining fix.
 
