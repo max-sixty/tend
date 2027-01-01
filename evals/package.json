@@ -20,6 +20,9 @@
     "cross-spawn": "^7.1.1",
     "mongodb": {
       "gcp-metadata": "^9.2.3"
+    },
+    "promptfoo": {
+      "glob": "^14.0.9"
     }
   }
 }
