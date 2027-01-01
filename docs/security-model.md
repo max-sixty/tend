@@ -409,10 +409,7 @@ Each transition is a bottleneck with one job:
   self-hosted layout keeps `_work` there), and GitHub's file-command
   directory, which holds `$GITHUB_OUTPUT` and `$GITHUB_STATE` values no step
   exported. A `$GITHUB_ENV` export is an environment variable by launch and
-  crosses, except in the namespaces the runner owns: `ACTIONS_*` and `INPUT_*`
-  never cross, and `GITHUB_*` crosses only for GitHub's documented context
-  variables (`GITHUB_CONTEXT` in `_sandbox.py`), so a token or file-command
-  variable GitHub adds there stays out until someone reviews it. Tend's own runner-side secrets (the proxy CA key, the Codex
+  crosses. Tend's own runner-side secrets (the proxy CA key, the Codex
   credentials) sit in a 0700 directory in the runtime container, outside the
   home. The hosted integration test asserts they are unreadable from inside,
   and sweeps the home for a runner credential the mask missed. The auto-memory

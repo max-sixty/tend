@@ -31,8 +31,6 @@ def configure(
     agent_env.write_text(
         f"HOME=/home/tend-sandbox\nTMPDIR={agent_tmp}\nGITHUB_TOKEN=dummy\n"
     )
-    output = runner_temp / "github-output"
-    output.touch()
     summary = runner_temp / "step-summary"
     summary.touch()
     runtime_root = tmp_path / "runtime"
@@ -48,6 +46,8 @@ def configure(
     workspace = installed_runner / "_work/repo/repo"
     file_commands = installed_runner / "_work/_temp/_runner_file_commands"
     file_commands.mkdir(parents=True)
+    output = file_commands / "set_output_0"
+    output.touch()
     workspace.mkdir(parents=True)
     (installed_runner / "bin").mkdir()
     (installed_runner / "_diag").mkdir()

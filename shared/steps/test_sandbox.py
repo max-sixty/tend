@@ -1,6 +1,5 @@
 """The environment the sandbox user is launched with: the job's, minus the
-runner-owned names outside GitHub's context set, with the agent env file after
-it."""
+withheld names, with the agent env file after it."""
 
 from __future__ import annotations
 
@@ -11,14 +10,7 @@ from pathlib import Path
 import pytest
 from tend.runtime.shared import _sandbox
 
-WITHHELD = (
-    "GITHUB_TOKEN",
-    "GITHUB_ENV",
-    "GITHUB_PATH",
-    "GITHUB_OUTPUT",
-    "GITHUB_STATE",
-    "GITHUB_STEP_SUMMARY",
-)
+FILE_COMMANDS = "/home/runner/work/_temp/_runner_file_commands"
 
 Compose = Callable[..., list[str]]
 
@@ -30,6 +22,7 @@ def compose(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Compose:
     def build(env: dict[str, str], env_file: str = "") -> list[str]:
         for name in list(os.environ):
             monkeypatch.delenv(name)
+        monkeypatch.setenv("GITHUB_ENV", f"{FILE_COMMANDS}/set_env_1")
         for name, value in env.items():
             monkeypatch.setenv(name, value)
         path = tmp_path / "agent-env"
@@ -52,16 +45,23 @@ def test_launch_env_puts_the_file_after_the_job(compose: Compose) -> None:
     ]
 
 
-def test_launch_env_withholds_every_denied_name(compose: Compose) -> None:
-    """Each of the six is dropped, and dropping it is the only thing that is."""
-    assert not set(WITHHELD) & _sandbox.GITHUB_CONTEXT
+def test_launch_env_withholds_the_token_and_file_commands(compose: Compose) -> None:
+    """A file-command path is known by its directory, so one GitHub adds is
+    dropped unnamed, and dropping them is the only thing that is."""
     carried = {
         "GITHUB_WORKFLOW": "tend-weekly",
         "GITHUB_EVENT_NAME": "schedule",
         "GITHUB_REPOSITORY": "max-sixty/tend",
     }
 
-    pairs = compose({**carried, **{name: f"secret-{name}" for name in WITHHELD}})
+    pairs = compose(
+        {
+            **carried,
+            "GITHUB_TOKEN": "secret",
+            "GITHUB_OUTPUT": f"{FILE_COMMANDS}/set_output_1",
+            "GITHUB_A_COMMAND_FROM_2030": f"{FILE_COMMANDS}/new_1",
+        }
+    )
 
     assert sorted(pairs) == sorted(f"{k}={v}" for k, v in carried.items())
 
@@ -86,40 +86,15 @@ def test_launch_env_carries_what_the_job_exported(compose: Compose) -> None:
         {
             "JAVA_HOME": "/usr/lib/jvm/temurin-21",
             "PNPM_HOME": "/home/runner/setup-pnpm",
+            "GITHUB_A_NAME_FROM_2030": "value",
         }
     )
 
     assert sorted(pairs) == [
+        "GITHUB_A_NAME_FROM_2030=value",
         "JAVA_HOME=/usr/lib/jvm/temurin-21",
         "PNPM_HOME=/home/runner/setup-pnpm",
     ]
-
-
-def test_launch_env_withholds_a_github_name_outside_the_context_set(
-    compose: Compose,
-) -> None:
-    """GitHub extends its namespace; an unreviewed name stays out."""
-    pairs = compose(
-        {
-            "GITHUB_RUN_ID": "123",
-            "GITHUB_SERVER_URL": "https://github.com",
-            "GITHUB_A_NAME_FROM_2030": "a-new-token",
-        }
-    )
-
-    assert sorted(pairs) == [
-        "GITHUB_RUN_ID=123",
-        "GITHUB_SERVER_URL=https://github.com",
-    ]
-
-
-def test_launch_env_carries_a_github_name_the_file_defines(compose: Compose) -> None:
-    pairs = compose(
-        {"GITHUB_TOKEN": "the-real-token"},
-        env_file="GITHUB_TOKEN=dummy\n",
-    )
-
-    assert pairs == ["GITHUB_TOKEN=dummy"]
 
 
 def test_launch_env_withholding_is_anchored_to_the_prefix(compose: Compose) -> None:
@@ -127,16 +102,11 @@ def test_launch_env_withholding_is_anchored_to_the_prefix(compose: Compose) -> N
         {
             "MY_ACTIONS_FLAG": "keep",
             "REINPUT_MODE": "keep",
-            "MY_GITHUB_FLAG": "keep",
             "ACTIONS_STEP_DEBUG": "drop",
         }
     )
 
-    assert sorted(pairs) == [
-        "MY_ACTIONS_FLAG=keep",
-        "MY_GITHUB_FLAG=keep",
-        "REINPUT_MODE=keep",
-    ]
+    assert sorted(pairs) == ["MY_ACTIONS_FLAG=keep", "REINPUT_MODE=keep"]
 
 
 def test_launch_env_reads_the_file_as_it_was_written(compose: Compose) -> None:
