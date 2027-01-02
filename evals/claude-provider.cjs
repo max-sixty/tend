@@ -65,8 +65,9 @@ module.exports = class ClaudeProvider {
         plugins: [{ type: "local", path: path.join(workspace, "plugin") }],
         setting_sources: repositoryInstructions ? ["project"] : [],
         tools,
-        // The checkout reads only its own Git config, as on a fresh CI runner.
-        env: { ...this.settings.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" },
+        // The checkout reads only its own Git config, as on a fresh CI runner, and
+        // Bash never starts the user's own shell, which the sandbox may not reach.
+        env: { ...this.settings.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", CLAUDE_CODE_SHELL: "/bin/bash" },
         // Permission rules take `//` for an absolute path.
         custom_allowed_tools: ["Read", "Grep", "Skill", "Bash", `Edit(/${captured})`],
         settings: {
