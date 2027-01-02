@@ -250,6 +250,7 @@ uv tool run pre-commit autoupdate --freeze
 # checkout never has, and with none it prints nothing and exits 0.
 npm --prefix worker ci && npm --prefix worker outdated
 npm --prefix site ci && npm --prefix site outdated
+npm --prefix evals ci --ignore-scripts && npm --prefix evals outdated
 
 # Versions pinned in a shell script: uv in install-uv.sh, worktrunk in the
 # Codex Cloud setup.
@@ -258,7 +259,7 @@ git grep -nE '^[A-Za-z_]*VERSION=' -- '*.sh'
 
 Before pushing a changed npm lockfile, verify it from a clean install: delete
 that directory's `node_modules`, run `npm ci`, then its checks — `typecheck`
-and `test` in `worker/`, `build` in `site/`. Tests over the `node_modules` an update left behind pass
+and `test` in `worker/`, `build` in `site/`, `test` in `evals/`. Tests over the `node_modules` an update left behind pass
 on a lock that `npm ci`, and so CI, refuses.
 
 What upstream currently publishes:
