@@ -6,6 +6,17 @@ published verbatim as that version's GitHub Release notes
 0.1.1 predate this changelog; see the compare views at
 https://github.com/max-sixty/tend/compare for their history.
 
+## 0.3.37
+
+### Improved
+
+- The triage skill states what a good triage leaves for the reporter, the maintainer and the project, in place of classifying each issue and following numbered steps. A reply opens with what the reporter can use, such as a fix on its way or a command that gets the result today, and puts source lines and design tradeoffs last. A session tries whether an existing feature can meet a request before it says that none does. A repository skill that names one of the old steps, such as **Step 6: Fix (conservative)**, needs the new section name, **When to open a pull request**. ([#1951](https://github.com/max-sixty/tend/pull/1951))
+
+### Internal
+
+- Draft reviews are recognised only by their `<!-- tend:draft-review -->` marker. Where a draft PR's only review at its current head was posted before the marker existed, marking the PR ready no longer replaces that review. ([#1954](https://github.com/max-sixty/tend/pull/1954))
+- Evals run on Claude by default, on the model that Tend's own default resolves to, and `--harness codex` selects Codex. ([#1952](https://github.com/max-sixty/tend/pull/1952))
+
 ## 0.3.36
 
 ### Improved
