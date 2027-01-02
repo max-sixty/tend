@@ -69,7 +69,7 @@ Load `/tend-ci-runner:ground-claims` before reading the failures.
 
 ## A cause issue
 
-A cause issue is labeled `tend-ci-cause`, and its body names its report. It is a bug report whose reproduction starts from its runs, and triage's steps 3 to 6 apply with these specifics.
+A cause issue is labeled `tend-ci-cause`, and its body names its report. It is a bug report whose reproduction starts from its runs, and `/tend-ci-runner:triage` applies to it like any other defect, with these specifics.
 
 - **An existing fix.** Follow **Share ownership of a proven cause** in `/tend-ci-runner:fix-a-bug` when evidence connects this issue to other reports or an existing repair.
 - **Reproduce** with the test commands from the project's instruction files. Apply **Reconcile existing work** in `/tend-ci-runner:triage` to evidence of resolution.

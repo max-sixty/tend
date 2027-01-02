@@ -425,8 +425,8 @@ bot_name: my-project-bot
 
 # ### triage
 #
-# Triggers on new and reopened issues. Classifies, checks for duplicates,
-# reproduces bugs and attempts conservative fixes. New/reopened issue events
+# Triggers on new and reopened issues. Checks for existing work, reproduces
+# bugs, opens PRs a maintainer is likely to merge, and replies. These events
 # create one-job batches; notifications and daily recovery submit selected issues
 # together. Each issue has its own concurrency group, so an issue never runs twice
 # at once and one issue's session doesn't hold up another's; across runs, GitHub's
