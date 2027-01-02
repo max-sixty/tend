@@ -298,7 +298,7 @@ swamped run finishes nothing.
   the `uv_build` backend, npm devDependencies, `WORKTRUNK_VERSION`, the
   hand-maintained `.github/workflows/` files and `.config/tend.yaml`. One PR
   for the lot.
-- **A major** — an npm `Latest` ≠ `Wanted`, or a new mitmproxy/uv major — gets
+- **A major** — a new major version of an npm package, mitmproxy or uv — gets
   its own PR from either bucket, its body reporting the migration notes.
 
 ### Pins with rules of their own
