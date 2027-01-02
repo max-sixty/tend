@@ -15,7 +15,6 @@ from typing import Any
 from tend.runtime.shared import _common, bot_identity
 
 DRAFT_REVIEW_MARKER = "<!-- tend:draft-review -->"
-LEGACY_DRAFT_REVIEW_PREFIX = "Reviewing as a draft —"
 # `gh api graphql --paginate` follows `$endCursor` through every thread page.
 THREADS_QUERY = """
 query($owner: String!, $repo: String!, $number: Int!, $endCursor: String) {
@@ -94,11 +93,8 @@ def review_state(
     )
 
     def is_draft_review(review: dict[str, Any]) -> bool:
-        body = review.get("body") or ""
-        # TODO(2026-12-01): Drop the prose-prefix fallback after pre-marker
-        # reviews have aged out.
-        return review.get("state") == "COMMENTED" and (
-            DRAFT_REVIEW_MARKER in body or body.startswith(LEGACY_DRAFT_REVIEW_PREFIX)
+        return review.get("state") == "COMMENTED" and DRAFT_REVIEW_MARKER in (
+            review.get("body") or ""
         )
 
     return {
