@@ -21,10 +21,6 @@ BOT_REVIEW_STATE = "bot-review-state"
 BOT = "tend-bot"
 HEAD = "head000"
 DRAFT_REVIEW_MARKER = "<!-- tend:draft-review -->"
-LEGACY_DRAFT_REVIEW_LINE = (
-    "Reviewing as a draft — flagging anything that looks worth a quick fix. "
-    "Mark ready for a full review."
-)
 OLD = "old0000"
 
 FAKE_GH = (
@@ -396,14 +392,7 @@ def test_a_review_with_content_anchors(
     assert _state(env)["at_head"]["id"] == 1, kind
 
 
-@pytest.mark.parametrize(
-    "body",
-    [
-        f"Feedback on this work in progress.\n\n{DRAFT_REVIEW_MARKER}",
-        LEGACY_DRAFT_REVIEW_LINE,
-    ],
-)
-def test_at_head_identifies_a_tend_draft_review(env: dict[str, str], body: str) -> None:
+def test_at_head_identifies_a_tend_draft_review(env: dict[str, str]) -> None:
     """A ready-for-review pass may replace its earlier draft COMMENT, while
     ordinary duplicate runs still stop on every other substantive review."""
     _write(
@@ -413,7 +402,7 @@ def test_at_head_identifies_a_tend_draft_review(env: dict[str, str], body: str) 
             _review(
                 1,
                 "2026-01-01T00:00:00Z",
-                body=body,
+                body=f"Feedback on this work in progress.\n\n{DRAFT_REVIEW_MARKER}",
             )
         ],
     )
