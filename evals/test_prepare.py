@@ -84,6 +84,20 @@ def test_fixture_evidence_is_verified_including_cached_logs(tmp_path, monkeypatc
         prepare.stage_fixtures(source, case, destination)
 
 
+@pytest.mark.parametrize(
+    "case", sorted(prepare.CASES.iterdir()), ids=lambda case: case.name
+)
+def test_committed_evidence_matches_its_recorded_hashes(case, tmp_path):
+    source = json.loads((case / "source.json").read_text())
+    # Pinned run logs are downloaded rather than committed, so leave them out.
+    committed = {
+        name: digest
+        for name, digest in source["fixtures"].items()
+        if name not in source.get("logs", {})
+    }
+    prepare.stage_fixtures({"fixtures": committed}, case, tmp_path)
+
+
 @pytest.mark.parametrize("harness", ["codex", "claude"])
 def test_each_arm_renders_its_own_shared_system_prompt(
     repository, tmp_path, monkeypatch, harness
