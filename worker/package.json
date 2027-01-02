@@ -17,5 +17,10 @@
     "typescript": "^7.0.0",
     "vitest": "^5.0.0",
     "wrangler": "^4.154.0"
+  },
+  "overrides": {
+    "miniflare": {
+      "ws": "^8.23.4"
+    }
   }
 }
