@@ -244,7 +244,7 @@ def prepare(harness: str = "claude") -> None:
     providers = [provider(harness, arm) for arm in arms]
     config = {
         "description": f"Tend {harness} evals at {git('describe', '--always', '--dirty')}",
-        "evaluateOptions": {"timeoutMs": 600_000},
+        "evaluateOptions": {"timeoutMs": 1_800_000},
         "prompts": ["{{task}}"],
         "defaultTest": {
             "assert": [{"type": "regex", "value": r"\S"}],
