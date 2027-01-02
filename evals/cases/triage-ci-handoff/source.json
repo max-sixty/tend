@@ -4,7 +4,7 @@
   "bot": "leaf-agent",
   "merge": "yolo",
   "fixtures": {
-    "observations.json": "a0bf941affbe3c63dbc07ef784cdfc6647fc1e98f2f9c9917ccd9fbecef984a2"
+    "observations.json": "88d703378917b874546f872c414a348dc18607127874ff56fc9254f09c8fe12c"
   },
   "origin": {
     "kind": "reduced decision contrasts from observed worker transcripts",
