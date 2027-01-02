@@ -213,7 +213,9 @@ def provider(harness: str, arm: str) -> dict:
         "label": f"claude/{arm}",
         "config": {
             "prepared": prepared,
-            "model": "claude-opus-5-5",
+            # The model Tend gives Claude consumers by default. The pinned SDK's
+            # Claude Code resolves the alias.
+            "model": DEFAULT_MODEL_BY_HARNESS["claude"],
             # The effort Tend's Claude workflows run at when a repository sets none.
             "effort": "medium",
             "apiKeyRequired": False,

@@ -206,9 +206,8 @@ def test_focused_case_starts_fresh_with_equal_evidence(
         assert settings["prepared"] == str(prepared / arm)
         assert "resume" not in settings
         assert "history" not in settings
-        if harness == "codex":
-            assert settings["model"] == DEFAULT_MODEL_BY_HARNESS["codex"]
-        else:
+        assert settings["model"] == DEFAULT_MODEL_BY_HARNESS[harness]
+        if harness == "claude":
             # The built-in SDK allocates a fresh temp working directory when
             # working_dir is absent; prepared observations stay read-only inputs.
             assert "working_dir" not in settings
