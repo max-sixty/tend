@@ -97,7 +97,11 @@ def fetch_missing(*commits: str) -> None:
 
 
 def stage_checkout(checkout: dict, destination: Path) -> None:
-    """Fetch pinned ancestry into an independent checkout, without alternates."""
+    """Fetch pinned ancestry into an independent checkout, without alternates.
+
+    Fetch from origin rather than this clone: Tend's CI checkout is a partial
+    clone, which git refuses to serve a fetch from once it needs a missing blob.
+    """
     for name in ("head", "base"):
         checkout[name]
     if set(checkout) - {"head", "base", "previous_review_head", "repository"}:
@@ -106,15 +110,13 @@ def stage_checkout(checkout: dict, destination: Path) -> None:
     for name, commit in refs.items():
         if not re.fullmatch(r"[0-9a-f]{40}", commit):
             raise ValueError(f"Checkout {name} must be a full commit SHA")
-    if "repository" not in checkout:
-        fetch_missing(*refs.values())
     destination.mkdir(parents=True)
     git("init", "--quiet", cwd=destination)
     git(
         "fetch",
         "--quiet",
         *(["--depth=1"] if len(set(refs.values())) == 1 else []),
-        str(checkout.get("repository", ROOT)),
+        checkout.get("repository") or git("remote", "get-url", "origin"),
         *dict.fromkeys(refs.values()),
         cwd=destination,
     )

@@ -232,6 +232,7 @@ def test_trajectory_checkout_is_pinned_and_independent(
     head = commit(repository, "New push")
     (repository / "README.md").write_text("A later push that must be excluded\n")
     future = commit(repository, "Later push")
+    git(repository, "remote", "add", "origin", str(repository))
     template = tmp_path / "personal-git-template"
     template.mkdir()
     (template / "personal-template-marker").write_text("Ambient configuration\n")
@@ -313,6 +314,33 @@ def test_commits_no_branch_reaches_are_fetched_from_origin(
     destination = tmp_path / "checkout"
     prepare.stage_checkout({"head": head, "base": base}, destination)
     assert git(destination, "rev-parse", "HEAD") == head
+
+
+def test_trajectory_checkout_is_staged_from_a_partial_clone(
+    repository, tmp_path, monkeypatch
+):
+    base = git(repository, "rev-parse", "HEAD")
+    (repository / "README.md").write_text("Pinned tree\n")
+    head = commit(repository, "Pinned head")
+    (repository / "README.md").write_text("Current tree\n")
+    commit(repository, "Current main")
+    git(repository, "config", "uploadpack.allowFilter", "true")
+    clone = tmp_path / "clone"
+    # Tend's CI checkout: file contents outside the checked-out tree are absent.
+    git(
+        tmp_path,
+        "clone",
+        "--quiet",
+        "--filter=blob:none",
+        repository.as_uri(),
+        str(clone),
+    )
+    monkeypatch.setattr(prepare, "ROOT", clone)
+
+    destination = tmp_path / "checkout"
+    prepare.stage_checkout({"head": head, "base": base}, destination)
+    assert (destination / "README.md").read_text() == "Pinned tree\n"
+    assert git(destination, "show", "base:README.md") == "Base tree"
 
 
 def test_external_trajectory_preserves_instructions_and_runs_case_setup(
