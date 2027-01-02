@@ -92,6 +92,7 @@ test("a trajectory attempt works in its own sandboxed copy and returns what it d
   assert.equal(seen.settings.sandbox.enabled, true);
   assert.equal(seen.settings.sandbox.allowUnsandboxedCommands, false);
   assert.deepEqual(seen.settings.sandbox.network.allowedDomains, []);
+  assert.equal(seen.env.CLAUDE_CODE_SHELL, "/bin/bash");
   assert.ok(!seen.append_system_prompt.includes(staged));
   // The copy is gone once the attempt has been read.
   await assert.rejects(fs.access(path.dirname(seen.working_dir)));

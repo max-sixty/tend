@@ -213,7 +213,9 @@ def provider(harness: str, arm: str) -> dict:
         "label": f"claude/{arm}",
         "config": {
             "prepared": prepared,
-            "model": "claude-opus-5-5",
+            # The model Tend gives Claude consumers by default. The pinned SDK's
+            # Claude Code resolves the alias.
+            "model": DEFAULT_MODEL_BY_HARNESS["claude"],
             # The effort Tend's Claude workflows run at when a repository sets none.
             "effort": "medium",
             "apiKeyRequired": False,
@@ -237,12 +239,12 @@ def provider(harness: str, arm: str) -> dict:
     }
 
 
-def prepare(harness: str = "codex") -> None:
+def prepare(harness: str = "claude") -> None:
     arms = ("historical", "current")
     providers = [provider(harness, arm) for arm in arms]
     config = {
         "description": f"Tend {harness} evals at {git('describe', '--always', '--dirty')}",
-        "evaluateOptions": {"timeoutMs": 600_000},
+        "evaluateOptions": {"timeoutMs": 1_800_000},
         "prompts": ["{{task}}"],
         "defaultTest": {
             "assert": [{"type": "regex", "value": r"\S"}],
@@ -275,6 +277,11 @@ def prepare(harness: str = "codex") -> None:
         shutil.rmtree(PREPARED)
     PREPARED.mkdir(parents=True)
     for case in sorted(CASES.iterdir()):
+        setup = case / "setup.cjs"
+        if harness == "claude" and setup.is_file():
+            # Only the Codex provider applies a case's `configure(workspace)`.
+            print(f"Skipped {case.name}: its setup.cjs needs --harness codex")
+            continue
         source = json.loads((case / "source.json").read_text())
         kind = source["kind"]
         if kind not in {"focused", "trajectory"}:
@@ -289,7 +296,6 @@ def prepare(harness: str = "codex") -> None:
             stage_fixtures(source, case, workspace)
             if kind == "trajectory":
                 stage_checkout(source["checkout"], workspace / "repository")
-            setup = case / "setup.cjs"
             if setup.is_file():
                 shutil.copyfile(setup, destination / "setup.cjs")
                 subprocess.run(
@@ -337,8 +343,8 @@ def prepare(harness: str = "codex") -> None:
 @click.command()
 @click.option(
     "--harness",
-    type=click.Choice(["codex", "claude"]),
-    default="codex",
+    type=click.Choice(["claude", "codex"]),
+    default="claude",
     show_default=True,
 )
 def main(harness: str) -> None:

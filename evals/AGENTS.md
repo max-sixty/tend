@@ -1,9 +1,9 @@
 # Promptfoo evals
 
-Codex is the default executor and judge. Default model settings live in `prepare.py`;
-`codex-provider.cjs` sets the reasoning effort. Every attempt starts fresh,
-without original actor history. Run from the repo root with Node 22.22.2+, 24.15+ or 26+ (promptfoo's supported range) and a
-local Codex subscription login:
+The suite runs on Claude, as Tend does by default: Opus is the executor and Sonnet
+the judge, with their settings in `prepare.py`. Every attempt starts fresh, without
+original actor history. Run from the repo root with Node 22.22.2+, 24.15+ or 26+
+(promptfoo's supported range) and a local Claude Code login:
 
 ```bash
 npm --prefix evals ci --ignore-scripts
@@ -20,19 +20,20 @@ Append `--filter-pattern "[Gg]allery"` to narrow the suite or
 make Promptfoo exit nonzero; inspect individual results to distinguish them
 from execution errors.
 
-Promptfoo's table has a column per arm (`codex/historical`, `codex/current`)
+Promptfoo's table has a column per arm (`claude/historical`, `claude/current`)
 and a row per case, and every case runs on both arms. Each test's metadata
 names its case and kind; the provider reads that case's staged inputs from its
 arm. Promptfoo records every run in its local database under a description
 naming the harness and `git describe` of the current arm, and
 `npm --prefix evals run view` opens its viewer on them.
 
-Each Codex attempt gets an isolated workspace and HOME/CODEX_HOME with
-subscription authentication and a controlled permission profile. Personal
-settings, plugins and MCP servers are absent. Commands can inspect staged files
-and minimal runtime paths; network access is disabled. The provider reads the
-actual `captured.md` bytes, and a missing artifact is an execution error. The
-judge runs separately without the executor's skills or workspace.
+Personal settings, plugins and MCP servers are absent from every attempt. A
+focused attempt reads the staged files and has no shell. A trajectory attempt
+works in its own copy of the workspace, with Bash in Claude Code's sandbox and
+no network, and a case with repository instructions loads the checkout's own
+skills and `CLAUDE.md`, as Tend's Claude workflows do. A missing `captured.md` is
+an execution error. The judge runs separately without the executor's skills or
+workspace.
 
 ## Case types
 
@@ -113,9 +114,11 @@ evidence-selection hints.
 
 Case-specific environment setup belongs in an optional `setup.cjs`. Preparation
 runs it with the staged workspace path as its CLI argument. It also exports
-`configure(workspace)`, returning `{env, readPaths}` for each fresh Codex attempt.
-The runner applies those environment variables and read-only path grants;
-network access stays disabled. The setup file stays outside the actor workspace,
+`configure(workspace)`, returning `{env, readPaths}` for each fresh attempt.
+The Codex provider applies those environment variables and read-only path
+grants, with network access still disabled. The Claude provider doesn't, so
+preparation for Claude skips these cases and names them; run them on
+[Codex](#codex). The setup file stays outside the actor workspace,
 and its hash is recorded in provenance. See
 `cases/missing-project-dependencies/setup.cjs` for an executable recovery case;
 keep its environment requirements and limits with the case.
@@ -163,13 +166,17 @@ uv run pytest evals/test_prepare.py
 npm --prefix evals test
 ```
 
-The optional Claude comparison runs focused and trajectory cases on Opus. A
-trajectory attempt works in its own copy of the workspace, with Bash in Claude
-Code's sandbox and no network, and a case with repository instructions loads
-the checkout's own skills and `CLAUDE.md`, as Tend's Claude workflows do. A
-case's `configure(workspace)` applies to Codex attempts only:
+## Codex
+
+Run on Codex for a change to what Codex consumers get, or for a case with a
+`setup.cjs`. It needs a local Codex subscription login:
 
 ```bash
-uv run python evals/prepare.py --harness claude
-npm --prefix evals run eval -- --output ../.tmp/evals/claude-results.json
+uv run python evals/prepare.py --harness codex
+npm --prefix evals run eval -- --output ../.tmp/evals/codex-results.json
 ```
+
+Each Codex attempt gets an isolated workspace and HOME/CODEX_HOME with
+subscription authentication and a controlled permission profile. Commands can
+inspect staged files and minimal runtime paths; network access is disabled.
+`codex-provider.cjs` sets the reasoning effort.
